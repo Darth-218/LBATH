@@ -16,3 +16,4 @@
 ## Development
 
 - [Branching policy](BRANCHING.md)
+- [Agent workflow](AGENTS.md)
