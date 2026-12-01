@@ -87,6 +87,10 @@ Rules:
 Run the checks that match the changed paths. Do not claim a check passed if it
 was not run.
 
+Use `bash scripts/check.sh docs`, `bash scripts/check.sh research`, or
+`bash scripts/check.sh all` as a convenience wrapper. The individual commands
+below remain authoritative.
+
 ### Documentation-only changes
 
 - Run `git diff --check`.
