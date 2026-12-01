@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  printf 'usage: %s [docs|research|all]\n' "${0##*/}" >&2
+}
+
+if (( $# > 1 )); then
+  usage
+  exit 2
+fi
+
+mode="${1:-all}"
+root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$root"
+
+run_docs() {
+  python3 scripts/check_links.py
+}
+
+run_research() {
+  if command -v nix-shell >/dev/null 2>&1; then
+    nix-shell --run "python research/scripts/validate.py && python research/scripts/render.py && python research/scripts/render.py --check"
+    return
+  fi
+
+  if ! python3 -c "import jsonschema, yaml" >/dev/null 2>&1; then
+    printf 'Missing research dependencies. Run: pip install -r research/requirements.txt\n' >&2
+    exit 1
+  fi
+
+  python3 research/scripts/validate.py
+  python3 research/scripts/render.py
+  python3 research/scripts/render.py --check
+}
+
+case "$mode" in
+  docs)
+    run_docs
+    ;;
+  research)
+    run_research
+    ;;
+  all)
+    run_docs
+    run_research
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac
