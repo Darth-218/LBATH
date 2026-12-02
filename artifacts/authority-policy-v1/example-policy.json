@@ -1,0 +1,293 @@
+{
+  "contract_version": "AUTHORITY-v1",
+  "default_tier": "read-only",
+  "tiers": {
+    "read-only": {
+      "description": "Evidence gathering and finding emission with no state change. Always available, subject to the hunt budget.",
+      "mutation": "none",
+      "auto_execute": true,
+      "approval_required": false,
+      "sandbox_required": false,
+      "rollback_required": false,
+      "allowed_actions": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write"
+      ]
+    },
+    "monitor": {
+      "description": "Reversible observability changes inside the incident window. Auto-executes within budget and reverts at window end.",
+      "mutation": "observability",
+      "auto_execute": true,
+      "approval_required": false,
+      "sandbox_required": false,
+      "rollback_required": true,
+      "allowed_actions": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write",
+        "monitor.log-level",
+        "monitor.retention",
+        "monitor.rule-dry-run",
+        "monitor.watchlist",
+        "monitor.tag",
+        "monitor.priority",
+        "monitor.packet-capture",
+        "monitor.snapshot"
+      ]
+    },
+    "contain": {
+      "description": "State-changing containment. Requires a sandbox rehearsal, an explicit bound analyst approval, and a rollback plan.",
+      "mutation": "state-changing",
+      "auto_execute": false,
+      "approval_required": true,
+      "sandbox_required": true,
+      "rollback_required": true,
+      "allowed_actions": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write",
+        "monitor.log-level",
+        "monitor.retention",
+        "monitor.rule-dry-run",
+        "monitor.watchlist",
+        "monitor.tag",
+        "monitor.priority",
+        "monitor.packet-capture",
+        "monitor.snapshot",
+        "contain.host-isolate",
+        "contain.process-kill",
+        "contain.file-quarantine",
+        "contain.user-disable",
+        "contain.session-revoke",
+        "contain.token-revoke",
+        "contain.network-block-ip",
+        "contain.network-block-domain",
+        "contain.network-block-hash",
+        "contain.share-restrict",
+        "contain.egress-block",
+        "contain.rollback"
+      ]
+    }
+  },
+  "prohibited": [
+    "Unsandboxed autonomous SOAR execution",
+    "Autonomous containment without explicit analyst approval",
+    "Irreversible or destructive actions",
+    "Disabling logging, EDR, audit, or network defenses",
+    "Agent or model self-approval",
+    "Model output or retrieved content as approval",
+    "Standing or blanket approvals",
+    "Out-of-scope or cross-tenant actions",
+    "Arbitrary shell, HTTP, or raw database access",
+    "Editing or deleting audit entries",
+    "Silent policy change without a version bump"
+  ],
+  "budgets": {
+    "max_read_only_tool_calls_per_hunt": 50,
+    "max_turns_per_hunt": 75,
+    "max_wall_clock_seconds_per_hunt": 900,
+    "max_reflection_rounds_per_hunt": 3,
+    "max_reflection_rounds_per_finding": 1,
+    "max_reflection_tool_calls_per_round": 8,
+    "max_reflection_seconds_per_round": 60,
+    "max_monitor_actions_per_incident": 5,
+    "max_contain_actions_per_incident": 3,
+    "max_active_containments_per_target": 1
+  },
+  "approval": {
+    "required_for": ["contain"],
+    "approver_role": "analyst",
+    "binding": {
+      "action": true,
+      "target": true,
+      "window": true,
+      "incident": true
+    },
+    "ttl_seconds": 900,
+    "deny_by_default": true,
+    "agent_may_approve": false,
+    "standing_approvals_allowed": false,
+    "model_output_is_approval": false
+  },
+  "sandbox": {
+    "required_for": ["contain"],
+    "mode": "rehearsal-then-apply",
+    "production_fallback": "deny",
+    "rollback_required": true,
+    "deny_if_unavailable": true,
+    "rehearsal_checks": [
+      "target-exists",
+      "blast-radius",
+      "rollback-verified",
+      "policy-version-match"
+    ]
+  },
+  "critic": {
+    "max_rounds_per_hunt": 3,
+    "max_rounds_per_finding": 1,
+    "invoke_on": [
+      "failed-hypothesis",
+      "before-contain",
+      "low-confidence-finding",
+      "analyst-request"
+    ],
+    "returns": ["verdict", "plan-revision", "uncertainty"],
+    "on_budget_exhausted": "escalate-to-analyst",
+    "read_only": true
+  },
+  "window_policy": {
+    "time_base": "event-time",
+    "initial": "per-tactic-default",
+    "expansion": "double-on-linked-evidence",
+    "max_expansions_per_tactic": 4,
+    "contain_window_change_requires_reapproval": true,
+    "monitor_auto_revert_at_window_end": true,
+    "multi_tactic": "one-approval-naming-all-tactics"
+  },
+  "attack_stage_windows": [
+    {
+      "tactic": "reconnaissance",
+      "default_window_seconds": 86400,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["ip", "domain", "hash"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "resource-development",
+      "default_window_seconds": 86400,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["ip", "domain", "hash"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "initial-access",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "process", "file", "user", "session", "ip", "domain", "hash"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "execution",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "process", "file", "user"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "persistence",
+      "default_window_seconds": 86400,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["host", "process", "file", "user", "session"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "privilege-escalation",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "process", "user", "session", "token"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "defense-evasion",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "process", "file", "user"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "credential-access",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "user", "session", "token"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "discovery",
+      "default_window_seconds": 86400,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["host", "user", "session"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "lateral-movement",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "user", "session", "token", "ip", "share"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "collection",
+      "default_window_seconds": 86400,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["host", "file", "user", "share"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "command-and-control",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["host", "process", "ip", "domain", "hash", "egress"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "exfiltration",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 604800,
+      "containment_granularity": ["host", "process", "file", "ip", "domain", "egress"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    },
+    {
+      "tactic": "impact",
+      "default_window_seconds": 3600,
+      "max_window_seconds": 86400,
+      "containment_granularity": ["host", "process", "file", "user", "share", "egress"],
+      "allowed_tiers": ["read-only", "monitor", "contain"]
+    }
+  ],
+  "audit": {
+    "append_only": true,
+    "hash_chain": true,
+    "retain_denials_and_rollbacks": true,
+    "required_fields": [
+      "event_id",
+      "timestamp",
+      "incident_id",
+      "actor_role",
+      "model_id",
+      "policy_version",
+      "action_class",
+      "target",
+      "tier",
+      "decision",
+      "reason",
+      "approver_id",
+      "approval_id",
+      "sandbox_result",
+      "rollback_plan",
+      "window_start",
+      "window_end",
+      "budget_remaining"
+    ]
+  },
+  "change_control": {
+    "version_bump_required": true,
+    "results_pinned_to_version": true,
+    "policy_hash_recorded": true
+  }
+}

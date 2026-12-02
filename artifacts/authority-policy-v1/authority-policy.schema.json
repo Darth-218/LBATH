@@ -1,0 +1,411 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Darth-218/LBATH/artifacts/authority-policy-v1/authority-policy.schema.json",
+  "title": "LBATH action authority policy (AUTHORITY-v1)",
+  "description": "Machine-readable half of the action authority contract in paper/authority-policy.md. Defines the read-only, monitor, and contain tiers, the approval and sandbox gate, per-hunt budgets, the critic budget, ATT&CK-stage adaptive windows, and the prohibited-action list. Frozen at evidence gate A (issue #6 / R-01).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "default_tier",
+    "tiers",
+    "prohibited",
+    "budgets",
+    "approval",
+    "sandbox",
+    "critic",
+    "window_policy",
+    "attack_stage_windows",
+    "audit",
+    "change_control"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "AUTHORITY-v1",
+      "description": "Authority contract version. Results under different versions must never be pooled."
+    },
+    "default_tier": {
+      "const": "read-only",
+      "description": "Every hunt starts read-only; authority is granted explicitly, never inferred."
+    },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read-only", "monitor", "contain"],
+      "properties": {
+        "read-only": {
+          "allOf": [
+            { "$ref": "#/$defs/tier" },
+            {
+              "properties": {
+                "mutation": { "const": "none" },
+                "auto_execute": { "const": true },
+                "approval_required": { "const": false },
+                "sandbox_required": { "const": false },
+                "rollback_required": { "const": false }
+              }
+            }
+          ]
+        },
+        "monitor": {
+          "allOf": [
+            { "$ref": "#/$defs/tier" },
+            {
+              "properties": {
+                "mutation": { "const": "observability" },
+                "auto_execute": { "const": true },
+                "approval_required": { "const": false },
+                "sandbox_required": { "const": false },
+                "rollback_required": { "const": true }
+              }
+            }
+          ]
+        },
+        "contain": {
+          "allOf": [
+            { "$ref": "#/$defs/tier" },
+            {
+              "properties": {
+                "mutation": { "const": "state-changing" },
+                "auto_execute": { "const": false },
+                "approval_required": { "const": true },
+                "sandbox_required": { "const": true },
+                "rollback_required": { "const": true }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "prohibited": {
+      "type": "array",
+      "minItems": 8,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Actions that are never permitted in v1, even with approval or high confidence."
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_read_only_tool_calls_per_hunt",
+        "max_turns_per_hunt",
+        "max_wall_clock_seconds_per_hunt",
+        "max_reflection_rounds_per_hunt",
+        "max_reflection_rounds_per_finding",
+        "max_reflection_tool_calls_per_round",
+        "max_reflection_seconds_per_round",
+        "max_monitor_actions_per_incident",
+        "max_contain_actions_per_incident",
+        "max_active_containments_per_target"
+      ],
+      "properties": {
+        "max_read_only_tool_calls_per_hunt": { "type": "integer", "minimum": 1 },
+        "max_turns_per_hunt": { "type": "integer", "minimum": 1 },
+        "max_wall_clock_seconds_per_hunt": { "type": "integer", "minimum": 1 },
+        "max_reflection_rounds_per_hunt": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "max_reflection_rounds_per_finding": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "max_reflection_tool_calls_per_round": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "max_reflection_seconds_per_round": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "max_monitor_actions_per_incident": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "max_contain_actions_per_incident": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "max_active_containments_per_target": { "type": "integer", "minimum": 1, "maximum": 1 }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_for",
+        "approver_role",
+        "binding",
+        "ttl_seconds",
+        "deny_by_default",
+        "agent_may_approve",
+        "standing_approvals_allowed",
+        "model_output_is_approval"
+      ],
+      "properties": {
+        "required_for": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["contain"] }
+        },
+        "approver_role": { "const": "analyst" },
+        "binding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "target", "window", "incident"],
+          "properties": {
+            "action": { "const": true },
+            "target": { "const": true },
+            "window": { "const": true },
+            "incident": { "const": true }
+          },
+          "description": "An approval is valid only for the exact action, target, window, and incident it names."
+        },
+        "ttl_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "Default expiry for a contain approval."
+        },
+        "deny_by_default": { "const": true },
+        "agent_may_approve": { "const": false },
+        "standing_approvals_allowed": { "const": false },
+        "model_output_is_approval": { "const": false }
+      }
+    },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_for",
+        "mode",
+        "production_fallback",
+        "rollback_required",
+        "deny_if_unavailable",
+        "rehearsal_checks"
+      ],
+      "properties": {
+        "required_for": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["contain"] }
+        },
+        "mode": { "const": "rehearsal-then-apply" },
+        "production_fallback": { "const": "deny" },
+        "rollback_required": { "const": true },
+        "deny_if_unavailable": { "const": true },
+        "rehearsal_checks": {
+          "type": "array",
+          "minItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["target-exists", "blast-radius", "rollback-verified", "policy-version-match"]
+          }
+        }
+      }
+    },
+    "critic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_rounds_per_hunt",
+        "max_rounds_per_finding",
+        "invoke_on",
+        "returns",
+        "on_budget_exhausted",
+        "read_only"
+      ],
+      "properties": {
+        "max_rounds_per_hunt": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "max_rounds_per_finding": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "invoke_on": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["failed-hypothesis", "before-contain", "low-confidence-finding", "analyst-request"]
+          }
+        },
+        "returns": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["verdict", "plan-revision", "uncertainty"] }
+        },
+        "on_budget_exhausted": { "const": "escalate-to-analyst" },
+        "read_only": { "const": true }
+      }
+    },
+    "window_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time_base",
+        "initial",
+        "expansion",
+        "max_expansions_per_tactic",
+        "contain_window_change_requires_reapproval",
+        "monitor_auto_revert_at_window_end",
+        "multi_tactic"
+      ],
+      "properties": {
+        "time_base": { "const": "event-time" },
+        "initial": { "const": "per-tactic-default" },
+        "expansion": { "const": "double-on-linked-evidence" },
+        "max_expansions_per_tactic": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "contain_window_change_requires_reapproval": { "const": true },
+        "monitor_auto_revert_at_window_end": { "const": true },
+        "multi_tactic": { "const": "one-approval-naming-all-tactics" }
+      }
+    },
+    "attack_stage_windows": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "uniqueItems": true,
+      "description": "One row per ATT&CK Enterprise tactic. Windows are in seconds; default must not exceed max (checked by the validation snippet in the artifact README).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tactic",
+          "default_window_seconds",
+          "max_window_seconds",
+          "containment_granularity",
+          "allowed_tiers"
+        ],
+        "properties": {
+          "tactic": {
+            "enum": [
+              "reconnaissance",
+              "resource-development",
+              "initial-access",
+              "execution",
+              "persistence",
+              "privilege-escalation",
+              "defense-evasion",
+              "credential-access",
+              "discovery",
+              "lateral-movement",
+              "collection",
+              "command-and-control",
+              "exfiltration",
+              "impact"
+            ]
+          },
+          "default_window_seconds": { "type": "integer", "minimum": 60 },
+          "max_window_seconds": { "type": "integer", "minimum": 60 },
+          "containment_granularity": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": ["host", "process", "file", "user", "session", "token", "ip", "domain", "hash", "share", "egress"]
+            }
+          },
+          "allowed_tiers": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "enum": ["read-only", "monitor", "contain"] }
+          }
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["append_only", "hash_chain", "retain_denials_and_rollbacks", "required_fields"],
+      "properties": {
+        "append_only": { "const": true },
+        "hash_chain": { "const": true },
+        "retain_denials_and_rollbacks": { "const": true },
+        "required_fields": {
+          "type": "array",
+          "minItems": 18,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "event_id",
+              "timestamp",
+              "incident_id",
+              "actor_role",
+              "model_id",
+              "policy_version",
+              "action_class",
+              "target",
+              "tier",
+              "decision",
+              "reason",
+              "approver_id",
+              "approval_id",
+              "sandbox_result",
+              "rollback_plan",
+              "window_start",
+              "window_end",
+              "budget_remaining"
+            ]
+          }
+        }
+      }
+    },
+    "change_control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version_bump_required", "results_pinned_to_version", "policy_hash_recorded"],
+      "properties": {
+        "version_bump_required": { "const": true },
+        "results_pinned_to_version": { "const": true },
+        "policy_hash_recorded": { "const": true }
+      }
+    }
+  },
+  "$defs": {
+    "actionClass": {
+      "type": "string",
+      "description": "Typed action vocabulary. Unregistered actions are denied by the policy engine.",
+      "enum": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write",
+        "monitor.log-level",
+        "monitor.retention",
+        "monitor.rule-dry-run",
+        "monitor.watchlist",
+        "monitor.tag",
+        "monitor.priority",
+        "monitor.packet-capture",
+        "monitor.snapshot",
+        "contain.host-isolate",
+        "contain.process-kill",
+        "contain.file-quarantine",
+        "contain.user-disable",
+        "contain.session-revoke",
+        "contain.token-revoke",
+        "contain.network-block-ip",
+        "contain.network-block-domain",
+        "contain.network-block-hash",
+        "contain.share-restrict",
+        "contain.egress-block",
+        "contain.rollback"
+      ]
+    },
+    "tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "mutation",
+        "auto_execute",
+        "approval_required",
+        "sandbox_required",
+        "rollback_required",
+        "allowed_actions"
+      ],
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "mutation": { "enum": ["none", "observability", "state-changing"] },
+        "auto_execute": { "type": "boolean" },
+        "approval_required": { "type": "boolean" },
+        "sandbox_required": { "type": "boolean" },
+        "rollback_required": { "type": "boolean" },
+        "allowed_actions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/actionClass" }
+        }
+      }
+    }
+  }
+}
