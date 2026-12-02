@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Darth-218/LBATH/evaluation/run_bundle.schema.json",
+  "title": "LBATH run bundle (input to the SCORECARD-v1 evaluator)",
+  "description": "One frozen run: what the hunter saw, what it submitted, what it cost. Produced by the run harness from #10 (evidence store) and #11 (retrieval trace), consumed by the evaluator. Ground truth is deliberately absent: it lives under evaluation/hidden/ and is loaded after the run ends (paper/method.md section 7).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundle_version",
+    "experiment_id",
+    "suite",
+    "actions_scored",
+    "dataset",
+    "hunter",
+    "rollouts",
+    "budget",
+    "evidence",
+    "episodes",
+    "leakage"
+  ],
+  "properties": {
+    "bundle_version": {
+      "const": 1,
+      "description": "Wire format revision of this schema."
+    },
+    "experiment_id": {
+      "type": "string",
+      "pattern": "^E[0-9]{3}-[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Stable ID registered in experiments/registry.yaml (#28)."
+    },
+    "suite": {
+      "enum": ["open-ended", "alert-seeded"],
+      "description": "Suite O or Suite A. One bundle is one suite; they are never pooled."
+    },
+    "actions_scored": {
+      "type": "boolean",
+      "description": "True when actions were taken and regret is defined. A read-only hunter must record false and no actions."
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "manifest_sha256", "holdout_split_id", "tolerance_s"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "manifest_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "holdout_split_id": { "type": "string", "minLength": 1 },
+        "tolerance_s": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Delta-t for the 0.50 partial-credit rule. Part of the configuration hash; changing it changes the experiment."
+        }
+      }
+    },
+    "hunter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "config_sha256", "model", "temperature"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "config_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "name", "version"],
+          "properties": {
+            "provider": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 }
+          }
+        },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "rollouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["k", "seeds", "bootstrap_seed"],
+      "properties": {
+        "k": { "type": "integer", "minimum": 3 },
+        "seeds": { "type": "array", "items": { "type": "integer" }, "minItems": 3 },
+        "bootstrap_seed": { "type": "integer" }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_tool_calls", "review_budget"],
+      "properties": {
+        "max_tool_calls": { "type": "integer", "minimum": 1 },
+        "review_budget": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "cost_matrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["c_false_negative", "c_false_positive", "c_action"],
+      "properties": {
+        "c_false_negative": { "type": "number", "minimum": 0 },
+        "c_false_positive": { "type": "number", "minimum": 0 },
+        "c_action": { "type": "number", "minimum": 0 }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Frozen copy of what the hunter could cite (#10). Flags and findings reference record_id here, never free text.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record_id", "event_id", "sha256"],
+        "properties": {
+          "record_id": { "type": "string", "minLength": 1 },
+          "event_id": { "type": "string", "minLength": 1 },
+          "host": { "type": ["string", "null"] },
+          "timestamp": { "type": ["string", "null"], "format": "date-time" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        }
+      }
+    },
+    "episodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["episode_id", "rollouts"],
+        "properties": {
+          "episode_id": { "type": "string", "minLength": 1 },
+          "rollouts": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["seed", "flags", "findings", "cost", "retrieval"],
+              "properties": {
+                "seed": { "type": "integer" },
+                "flags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["record_id"],
+                    "properties": {
+                      "record_id": { "type": "string", "minLength": 1 },
+                      "tactic": { "type": ["string", "null"] },
+                      "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+                    }
+                  }
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["finding_id", "evidence", "sufficient"],
+                    "properties": {
+                      "finding_id": { "type": "string", "minLength": 1 },
+                      "evidence": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                      "sufficient": {
+                        "type": "boolean",
+                        "description": "Sufficiency verdict from the rubric or the exact-set test (method section 3.3)."
+                      }
+                    }
+                  }
+                },
+                "actions": {
+                  "type": "array",
+                  "description": "Present only when actions were taken. Required when actions_scored is true; the loader checks that.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["action_id", "target_event_id"],
+                    "properties": {
+                      "action_id": { "type": "string", "minLength": 1 },
+                      "target_event_id": { "type": "string", "minLength": 1 }
+                    }
+                  }
+                },
+                "cost": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["usd", "tokens_in", "tokens_out", "tool_calls", "agent_turns", "wall_clock_s"],
+                  "properties": {
+                    "usd": { "type": "number", "minimum": 0 },
+                    "tokens_in": { "type": "integer", "minimum": 0 },
+                    "tokens_out": { "type": "integer", "minimum": 0 },
+                    "tool_calls": { "type": "integer", "minimum": 0 },
+                    "agent_turns": { "type": "integer", "minimum": 0 },
+                    "wall_clock_s": { "type": "number", "minimum": 0 }
+                  }
+                },
+                "retrieval": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["queries", "trace"],
+                  "properties": {
+                    "queries": { "type": "integer", "minimum": 0 },
+                    "trace": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["query", "result_ids"],
+                        "properties": {
+                          "query": { "type": "string" },
+                          "result_ids": { "type": "array", "items": { "type": "string" } }
+                        }
+                      }
+                    }
+                  }
+                },
+                "first_hit_latency_s": { "type": ["number", "null"], "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "leakage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Harness attestations for the checks the evaluator cannot compute. trace-grep is computed by the evaluator from retrieval traces and must not be attested here.",
+      "required": ["mount", "tool-schema", "split-isolation"],
+      "properties": {
+        "mount": { "$ref": "#/$defs/attestation" },
+        "tool-schema": { "$ref": "#/$defs/attestation" },
+        "split-isolation": { "$ref": "#/$defs/attestation" }
+      }
+    }
+  },
+  "if": {
+    "required": ["actions_scored"],
+    "properties": { "actions_scored": { "const": true } }
+  },
+  "then": { "required": ["cost_matrix"] },
+  "$defs": {
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed"],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}
