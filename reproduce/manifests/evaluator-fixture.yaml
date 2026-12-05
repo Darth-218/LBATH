@@ -1,0 +1,19 @@
+manifest_version: 1
+experiment_id: E900-evaluator-fixture
+bundle:
+  path: evaluation/tests/fixtures/mini_bundle.json
+  sha256: cd586bc9e2453ad8ea34eb494455c620b8287b8cdf653d7ddaa054a86961999b
+ground_truth:
+  path: evaluation/tests/fixtures/gt
+  digest: 37dc04c49d5f3949692242a82974aeade459466b459abb2db2f36ef42123e723
+scorecard:
+  sha256: 1b11fb5a150fc1b3922cf74468ca9a7a2450aa8b938c25ec795ca6757e4a2636
+environment:
+  python: 3.12.10
+  evaluator_version: 0.1.0
+  dependencies:
+  - name: jsonschema
+    version: 4.26.0
+  - name: PyYAML
+    version: 6.0.3
+command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml

@@ -1,0 +1,126 @@
+{
+  "scenario_version": 1,
+  "scenario_id": "S-01-windows-phishing-to-lsass",
+  "title": "Windows: phishing attachment to LSASS credential access",
+  "split": "dev",
+  "suites": ["open-ended", "alert-seeded"],
+  "tenant": { "id": "TEN-101", "timezone": "UTC" },
+  "time_window": {
+    "start": "2026-03-02T08:00:00Z",
+    "end": "2026-03-02T12:00:00Z"
+  },
+  "platforms": ["windows"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Initial Access",
+      "technique": { "id": "T1566.001", "name": "Spearphishing Attachment" },
+      "event_ids": ["m1"],
+      "context_event_ids": ["c1"],
+      "platform": "windows"
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Execution",
+      "technique": { "id": "T1204.002", "name": "Malicious File" },
+      "event_ids": ["m2"],
+      "context_event_ids": [],
+      "platform": "windows"
+    },
+    {
+      "step_id": "s3",
+      "tactic": "Credential Access",
+      "technique": { "id": "T1003.001", "name": "LSASS Memory" },
+      "event_ids": ["m3", "m4"],
+      "context_event_ids": ["c2"],
+      "platform": "windows"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "c1",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "win-fin-01",
+      "timestamp": "2026-03-02T08:13:00Z",
+      "summary": "Inbound message with an attachment from an external sender delivered to the finance mailbox",
+      "role": "context"
+    },
+    {
+      "event_id": "m1",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "win-fin-01",
+      "timestamp": "2026-03-02T08:14:00Z",
+      "summary": "Mail client spawned an unexpected child process immediately after the attachment was opened",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m2",
+      "platform": "windows",
+      "source": "sysmon",
+      "host": "win-fin-01",
+      "timestamp": "2026-03-02T08:14:20Z",
+      "summary": "Script interpreter process created by the mail client with an encoded command line argument",
+      "role": "malicious"
+    },
+    {
+      "event_id": "c2",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "win-fin-01",
+      "timestamp": "2026-03-02T08:30:50Z",
+      "summary": "Elevated logon recorded for the finance user shortly before process memory was accessed",
+      "role": "context"
+    },
+    {
+      "event_id": "m3",
+      "platform": "windows",
+      "source": "sysmon",
+      "host": "win-fin-01",
+      "timestamp": "2026-03-02T08:31:00Z",
+      "summary": "Process requested read access to the memory of the local security authority process",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m4",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "win-fin-01",
+      "timestamp": "2026-03-02T08:32:00Z",
+      "summary": "New network logon for an account that had not authenticated from this host before",
+      "role": "malicious"
+    },
+    {
+      "event_id": "b1",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "win-fin-02",
+      "timestamp": "2026-03-02T09:10:00Z",
+      "summary": "Scheduled backup service started on an unrelated file server in the same tenant",
+      "role": "benign"
+    },
+    {
+      "event_id": "b2",
+      "platform": "windows",
+      "source": "sysmon",
+      "host": "win-fin-03",
+      "timestamp": "2026-03-02T10:05:00Z",
+      "summary": "Software update agent wrote to the application install directory during a maintenance window",
+      "role": "benign"
+    }
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "authored_by": "OmarHesham2356 (Dofda3)",
+    "authored_at": "2026-12-05",
+    "method": "Authored from the MITRE ATT&CK technique descriptions; no real telemetry, host, account, or credential was used or derived.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1566/001/",
+      "https://attack.mitre.org/techniques/T1204/002/",
+      "https://attack.mitre.org/techniques/T1003/001/"
+    ],
+    "license": "CC-BY-4.0",
+    "contains_real_telemetry": false
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "coverage": {
+    "platforms": {
+      "cloud": {
+        "dev": 1,
+        "holdout": 1,
+        "scenarios": 2
+      },
+      "linux": {
+        "dev": 2,
+        "holdout": 1,
+        "scenarios": 3
+      },
+      "network": {
+        "dev": 0,
+        "holdout": 2,
+        "scenarios": 2
+      },
+      "windows": {
+        "dev": 2,
+        "holdout": 1,
+        "scenarios": 3
+      }
+    },
+    "tactics": {
+      "Collection": {
+        "dev": 1,
+        "holdout": 1,
+        "steps": 2
+      },
+      "Credential Access": {
+        "dev": 5,
+        "holdout": 3,
+        "steps": 8
+      },
+      "Discovery": {
+        "dev": 1,
+        "holdout": 0,
+        "steps": 1
+      },
+      "Execution": {
+        "dev": 1,
+        "holdout": 0,
+        "steps": 1
+      },
+      "Exfiltration": {
+        "dev": 0,
+        "holdout": 1,
+        "steps": 1
+      },
+      "Initial Access": {
+        "dev": 4,
+        "holdout": 3,
+        "steps": 7
+      },
+      "Lateral Movement": {
+        "dev": 1,
+        "holdout": 1,
+        "steps": 2
+      },
+      "Persistence": {
+        "dev": 2,
+        "holdout": 0,
+        "steps": 2
+      }
+    }
+  },
+  "dataset": {
+    "license": "CC-BY-4.0",
+    "name": "lbath-ttp-corpus",
+    "source": {
+      "description": "Scenarios authored in-repo from MITRE ATT&CK technique descriptions. No real telemetry, tenant, host, credential, or customer data is used, copied, or derived.",
+      "kind": "synthetic-authored",
+      "references": [
+        "https://attack.mitre.org/techniques/enterprise/"
+      ]
+    },
+    "tolerance_s": 300,
+    "version": "v1"
+  },
+  "manifest_sha256": "169fb19f0998e114e09848b6b83b0ec22ad31c179b6620235b48031f631d3998",
+  "manifest_version": 1,
+  "scenarios": [
+    {
+      "path": "scenarios/S-01-windows-phishing-to-lsass.json",
+      "platforms": [
+        "windows"
+      ],
+      "scenario_id": "S-01-windows-phishing-to-lsass",
+      "sha256": "cf8f23289ffbeda19185236ae73e92059b819fbfdcbae02d55ce8923dbcc7b47",
+      "split": "dev",
+      "tactics": [
+        "Credential Access",
+        "Execution",
+        "Initial Access"
+      ],
+      "tenant": "TEN-101"
+    },
+    {
+      "path": "scenarios/S-02-windows-rdp-guessing-to-directory-dump.json",
+      "platforms": [
+        "windows"
+      ],
+      "scenario_id": "S-02-windows-rdp-guessing-to-directory-dump",
+      "sha256": "96d05a87658f3352f5e7725e8832d833be9d501a98c16a12a2099694f7eebd21",
+      "split": "dev",
+      "tactics": [
+        "Credential Access",
+        "Initial Access",
+        "Lateral Movement"
+      ],
+      "tenant": "TEN-102"
+    },
+    {
+      "path": "scenarios/S-03-linux-ssh-guessing-to-shadow-read.json",
+      "platforms": [
+        "linux"
+      ],
+      "scenario_id": "S-03-linux-ssh-guessing-to-shadow-read",
+      "sha256": "579e94381c972768c4030324e2bdc8a488ebbeab7fd9c47a4059297823108180",
+      "split": "dev",
+      "tactics": [
+        "Credential Access",
+        "Initial Access",
+        "Persistence"
+      ],
+      "tenant": "TEN-103"
+    },
+    {
+      "path": "scenarios/S-04-linux-keytab-to-service-ticket.json",
+      "platforms": [
+        "linux"
+      ],
+      "scenario_id": "S-04-linux-keytab-to-service-ticket",
+      "sha256": "6d55558adc4cf13cacc3d415f5b14eddaafe6257d2f1180332f3d1f385a4a3b5",
+      "split": "dev",
+      "tactics": [
+        "Credential Access",
+        "Discovery"
+      ],
+      "tenant": "TEN-104"
+    },
+    {
+      "path": "scenarios/S-05-cloud-console-login-to-bucket-collection.json",
+      "platforms": [
+        "cloud"
+      ],
+      "scenario_id": "S-05-cloud-console-login-to-bucket-collection",
+      "sha256": "ad2abbeb4b79bd0228a704d4f3670575ede451d5eb5a3d8728f12b7e4fe55059",
+      "split": "dev",
+      "tactics": [
+        "Collection",
+        "Initial Access",
+        "Persistence"
+      ],
+      "tenant": "TEN-105"
+    },
+    {
+      "path": "scenarios/S-06-network-smb-lateral-credential-use.json",
+      "platforms": [
+        "network"
+      ],
+      "scenario_id": "S-06-network-smb-lateral-credential-use",
+      "sha256": "494e4b7a963fb00ed2887b06dfd4c8b2a6015ba1a83bd65daecbcadade979846",
+      "split": "holdout",
+      "tactics": [
+        "Collection",
+        "Credential Access",
+        "Initial Access"
+      ],
+      "tenant": "TEN-201"
+    },
+    {
+      "path": "scenarios/S-07-windows-link-to-linux-private-key.json",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "scenario_id": "S-07-windows-link-to-linux-private-key",
+      "sha256": "02b2850c43313d803f28646d0d02eb3ea7caba8dbdb26fd45833f17d4a5b0ad5",
+      "split": "holdout",
+      "tactics": [
+        "Credential Access",
+        "Initial Access",
+        "Lateral Movement"
+      ],
+      "tenant": "TEN-202"
+    },
+    {
+      "path": "scenarios/S-08-network-vpn-to-cloud-token-reuse.json",
+      "platforms": [
+        "network",
+        "cloud"
+      ],
+      "scenario_id": "S-08-network-vpn-to-cloud-token-reuse",
+      "sha256": "1eb276f3e975b6af759f0624580bcd8602dcb1f6e160de43d27e6d6909914c48",
+      "split": "holdout",
+      "tactics": [
+        "Credential Access",
+        "Exfiltration",
+        "Initial Access"
+      ],
+      "tenant": "TEN-203"
+    }
+  ],
+  "splits": {
+    "dev": {
+      "scenarios": [
+        "S-01-windows-phishing-to-lsass",
+        "S-02-windows-rdp-guessing-to-directory-dump",
+        "S-03-linux-ssh-guessing-to-shadow-read",
+        "S-04-linux-keytab-to-service-ticket",
+        "S-05-cloud-console-login-to-bucket-collection"
+      ],
+      "split_id": "split-dev-v1",
+      "tenants": [
+        "TEN-101",
+        "TEN-102",
+        "TEN-103",
+        "TEN-104",
+        "TEN-105"
+      ],
+      "time_windows": [
+        {
+          "end": "2026-03-02T12:00:00Z",
+          "start": "2026-03-02T08:00:00Z"
+        },
+        {
+          "end": "2026-03-09T05:00:00Z",
+          "start": "2026-03-09T01:00:00Z"
+        },
+        {
+          "end": "2026-03-17T02:00:00Z",
+          "start": "2026-03-16T22:00:00Z"
+        },
+        {
+          "end": "2026-04-06T13:00:00Z",
+          "start": "2026-04-06T09:00:00Z"
+        },
+        {
+          "end": "2026-04-20T10:00:00Z",
+          "start": "2026-04-20T06:00:00Z"
+        }
+      ]
+    },
+    "holdout": {
+      "scenarios": [
+        "S-06-network-smb-lateral-credential-use",
+        "S-07-windows-link-to-linux-private-key",
+        "S-08-network-vpn-to-cloud-token-reuse"
+      ],
+      "split_id": "split-holdout-v1",
+      "tenants": [
+        "TEN-201",
+        "TEN-202",
+        "TEN-203"
+      ],
+      "time_windows": [
+        {
+          "end": "2026-08-11T17:00:00Z",
+          "start": "2026-08-11T13:00:00Z"
+        },
+        {
+          "end": "2026-08-24T22:00:00Z",
+          "start": "2026-08-24T18:00:00Z"
+        },
+        {
+          "end": "2026-09-07T09:00:00Z",
+          "start": "2026-09-07T05:00:00Z"
+        }
+      ]
+    }
+  },
+  "suites": [
+    "alert-seeded",
+    "open-ended"
+  ]
+}

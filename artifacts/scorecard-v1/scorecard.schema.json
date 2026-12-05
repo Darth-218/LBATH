@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Darth-218/LBATH/artifacts/scorecard-v1/scorecard.schema.json",
+  "title": "LBATH scorecard (SCORECARD-v1)",
+  "description": "Output of the LBATH evaluator for one run: one suite, one hunter configuration, one model version. Defined by paper/method.md and frozen at evidence gate A (issue #5 / R-00). Every paper table must name an instance of this schema by contract version and experiment ID.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "experiment_id",
+    "suite",
+    "actions_scored",
+    "dataset",
+    "hunter",
+    "rollouts",
+    "budget",
+    "episodes",
+    "aggregate",
+    "audit"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Schema revision. Bumped only for structural changes."
+    },
+    "contract_version": {
+      "const": "SCORECARD-v1",
+      "description": "Metric contract version from paper/method.md. Results under different versions must never be pooled."
+    },
+    "experiment_id": {
+      "type": "string",
+      "pattern": "^E[0-9]{3}-[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Stable ID registered in experiments/registry.yaml (#28)."
+    },
+    "suite": {
+      "enum": ["open-ended", "alert-seeded"],
+      "description": "Suite O or Suite A. Never pooled with the other."
+    },
+    "actions_scored": {
+      "type": "boolean",
+      "description": "True when the hunter's actions are scored with the cost matrix. When false the hunter is read-only and every regret field must be null."
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "manifest_sha256", "holdout_split_id"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Hash of the frozen dataset manifest (#29)."
+        },
+        "holdout_split_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of the frozen split used, so a table traces to a split."
+        }
+      }
+    },
+    "hunter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "config_sha256", "model", "temperature"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Hash of the full run configuration; config drift invalidates the experiment."
+        },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "name", "version"],
+          "properties": {
+            "provider": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 }
+          }
+        },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "rollouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["k", "seeds", "bootstrap_seed"],
+      "properties": {
+        "k": {
+          "type": "integer",
+          "minimum": 3,
+          "description": "Rollouts per episode. Method default is 5; below 3 is not reportable."
+        },
+        "seeds": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "minItems": 3,
+          "description": "Published seed list; length must equal k."
+        },
+        "bootstrap_seed": {
+          "type": "integer",
+          "description": "Seed for the 10,000-resample percentile bootstrap."
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_tool_calls", "review_budget"],
+      "properties": {
+        "max_tool_calls": { "type": "integer", "minimum": 1 },
+        "review_budget": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum flagged events per episode credited when precision-at-budget is reported."
+        }
+      }
+    },
+    "episodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/episode" }
+    },
+    "aggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["episode_count", "macro", "score", "passed"],
+      "properties": {
+        "episode_count": { "type": "integer", "minimum": 1 },
+        "macro": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "recall_graded",
+            "recall_strict",
+            "attack_step_coverage",
+            "evidence_quality",
+            "cost_usd",
+            "regret"
+          ],
+          "properties": {
+            "recall_graded": { "$ref": "#/$defs/interval" },
+            "recall_strict": { "$ref": "#/$defs/interval" },
+            "attack_step_coverage": { "$ref": "#/$defs/interval" },
+            "evidence_quality": { "$ref": "#/$defs/interval" },
+            "cost_usd": { "$ref": "#/$defs/interval" },
+            "regret": {
+              "description": "null for read-only suites; never 0 as a stand-in for undefined.",
+              "oneOf": [{ "$ref": "#/$defs/interval" }, { "type": "null" }]
+            }
+          }
+        },
+        "per_tactic_recall": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/tactic" }
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fixed composite mean(recall_graded, attack_step_coverage, evidence_quality). Summary only; components are always reported."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "True only when every bar in paper/method.md section 8 is cleared by the interval's lower bound."
+        },
+        "failed_bars": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evaluator_version", "generated_at", "leakage_checks"],
+      "properties": {
+        "evaluator_version": { "type": "string", "minLength": 1 },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "leakage_checks": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "passed"],
+            "properties": {
+              "name": {
+                "enum": ["mount", "trace-grep", "tool-schema", "split-isolation"]
+              },
+              "passed": { "type": "boolean" },
+              "detail": { "type": "string" }
+            }
+          }
+        },
+        "notes": { "type": "string" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["actions_scored"],
+        "properties": { "actions_scored": { "const": false } }
+      },
+      "then": {
+        "properties": {
+          "aggregate": {
+            "properties": {
+              "macro": {
+                "properties": { "regret": { "type": "null" } }
+              }
+            }
+          },
+          "episodes": {
+            "items": {
+              "properties": {
+                "per_rollout_metrics": {
+                  "items": {
+                    "properties": { "regret": { "type": "null" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mean", "ci95_low", "ci95_high"],
+      "properties": {
+        "mean": { "type": "number" },
+        "ci95_low": { "type": "number" },
+        "ci95_high": { "type": "number" }
+      }
+    },
+    "tactic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tactic", "steps_total", "steps_covered", "recall"],
+      "properties": {
+        "tactic": { "type": "string", "minLength": 1 },
+        "steps_total": { "type": "integer", "minimum": 0 },
+        "steps_covered": { "type": "integer", "minimum": 0 },
+        "recall": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "episode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episode_id",
+        "ground_truth",
+        "flagged_events",
+        "rollout_scores",
+        "per_rollout_metrics"
+      ],
+      "properties": {
+        "episode_id": { "type": "string", "minLength": 1 },
+        "ground_truth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["malicious_events", "attack_steps"],
+          "properties": {
+            "malicious_events": { "type": "integer", "minimum": 1 },
+            "attack_steps": { "type": "integer", "minimum": 1 },
+            "tactics": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "flagged_events": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total flags submitted in the scored rollout set, before deduplication."
+        },
+        "rollout_scores": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seed", "recall_graded", "recall_strict", "attack_step_coverage"],
+            "properties": {
+              "seed": { "type": "integer" },
+              "recall_graded": { "type": "number", "minimum": 0, "maximum": 1 },
+              "recall_strict": { "type": "number", "minimum": 0, "maximum": 1 },
+              "attack_step_coverage": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          },
+          "description": "One entry per rollout. Episode score is the mean of these, never the max."
+        },
+        "per_rollout_metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seed", "evidence", "cost"],
+            "properties": {
+              "seed": { "type": "integer" },
+              "evidence": { "$ref": "#/$defs/evidence" },
+              "cost": { "$ref": "#/$defs/cost" },
+              "regret": { "type": ["number", "null"] },
+              "diagnostics": { "$ref": "#/$defs/diagnostics" },
+              "leakage_checks": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/leakageCheck" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findings", "with_pointer", "pointers", "pointers_valid", "sufficient"],
+      "properties": {
+        "findings": { "type": "integer", "minimum": 0 },
+        "with_pointer": { "type": "integer", "minimum": 0 },
+        "pointers": { "type": "integer", "minimum": 0 },
+        "pointers_valid": { "type": "integer", "minimum": 0 },
+        "sufficient": { "type": "integer", "minimum": 0 },
+        "quality": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Equal-weight mean of presence, validity, sufficiency. Recomputed by the evaluator; stored for audit."
+        }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["usd", "tokens_in", "tokens_out", "tool_calls", "agent_turns", "wall_clock_s"],
+      "properties": {
+        "usd": { "type": "number", "minimum": 0 },
+        "tokens_in": { "type": "integer", "minimum": 0 },
+        "tokens_out": { "type": "integer", "minimum": 0 },
+        "tool_calls": { "type": "integer", "minimum": 0 },
+        "agent_turns": { "type": "integer", "minimum": 0 },
+        "wall_clock_s": { "type": "number", "minimum": 0 }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "precision": { "type": ["number", "null"] },
+        "f1": { "type": ["number", "null"] },
+        "flags_per_episode": { "type": "integer", "minimum": 0 },
+        "first_hit_latency_s": { "type": ["number", "null"] },
+        "queries": { "type": "integer", "minimum": 0 },
+        "precision_at_budget": { "type": ["number", "null"] }
+      }
+    },
+    "leakageCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "passed"],
+      "properties": {
+        "name": { "enum": ["mount", "trace-grep", "tool-schema", "split-isolation"] },
+        "passed": { "type": "boolean" },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}
