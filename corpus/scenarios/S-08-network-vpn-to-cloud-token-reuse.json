@@ -1,0 +1,108 @@
+{
+  "scenario_version": 1,
+  "scenario_id": "S-08-network-vpn-to-cloud-token-reuse",
+  "title": "Cross-platform: network VPN entry to cloud token reuse and transfer",
+  "split": "holdout",
+  "suites": ["open-ended", "alert-seeded"],
+  "tenant": { "id": "TEN-203", "timezone": "UTC" },
+  "time_window": {
+    "start": "2026-09-07T05:00:00Z",
+    "end": "2026-09-07T09:00:00Z"
+  },
+  "platforms": ["network", "cloud"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Initial Access",
+      "technique": { "id": "T1133", "name": "External Remote Services" },
+      "event_ids": ["m1"],
+      "context_event_ids": ["c1"],
+      "platform": "network"
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Credential Access",
+      "technique": { "id": "T1528", "name": "Steal Application Access Token" },
+      "event_ids": ["m2"],
+      "context_event_ids": [],
+      "platform": "cloud"
+    },
+    {
+      "step_id": "s3",
+      "tactic": "Exfiltration",
+      "technique": { "id": "T1537", "name": "Transfer Data to Cloud Account" },
+      "event_ids": ["m3"],
+      "context_event_ids": [],
+      "platform": "cloud"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "c1",
+      "platform": "network",
+      "source": "zeek",
+      "host": "edge-01",
+      "timestamp": "2026-09-07T05:15:00Z",
+      "summary": "Repeated VPN connection attempts from the same address before the successful session",
+      "role": "context"
+    },
+    {
+      "event_id": "m1",
+      "platform": "network",
+      "source": "zeek",
+      "host": "edge-01",
+      "timestamp": "2026-09-07T05:20:00Z",
+      "summary": "Inbound VPN session established from an address that no user has used in the window",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m2",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-09-07T06:02:00Z",
+      "summary": "Application access token exchanged for an assumed role the client had not used before",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m3",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-09-07T06:40:00Z",
+      "summary": "Volume snapshot copied to an account outside the organisation boundary",
+      "role": "malicious"
+    },
+    {
+      "event_id": "b1",
+      "platform": "network",
+      "source": "zeek",
+      "host": "edge-01",
+      "timestamp": "2026-09-07T07:10:00Z",
+      "summary": "Regular DNS query volume for a content delivery network used by the web tier",
+      "role": "benign"
+    },
+    {
+      "event_id": "b2",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-09-07T08:05:00Z",
+      "summary": "Scheduled compliance scan executed by the platform's own automation role",
+      "role": "benign"
+    }
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "authored_by": "OmarHesham2356 (Dofda3)",
+    "authored_at": "2026-12-05",
+    "method": "Authored from the MITRE ATT&CK technique descriptions; no real telemetry, host, account, or credential was used or derived.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1133/",
+      "https://attack.mitre.org/techniques/T1528/",
+      "https://attack.mitre.org/techniques/T1537/"
+    ],
+    "license": "CC-BY-4.0",
+    "contains_real_telemetry": false
+  }
+}
