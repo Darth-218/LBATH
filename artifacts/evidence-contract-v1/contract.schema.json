@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lbath:evidence-contract:v1",
+  "title": "EVIDENCE-v1: citation-ready snapshot of one incident",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "org_id", "incident_id", "events", "findings"],
+  "properties": {
+    "contract_version": { "const": "EVIDENCE-v1" },
+    "org_id": { "$ref": "#/$defs/id" },
+    "incident_id": { "$ref": "#/$defs/id" },
+    "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "\\S", "not": { "pattern": "[\\u0000-\\u001f\\u007f]" } },
+    "sourceIndex": {
+      "description": "Concrete, registered source partition; never a query or wildcard.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]",
+      "not": { "pattern": "[^A-Za-z0-9._:/-]" }
+    },
+    "recordId": {
+      "description": "Opaque handle issued by the evidence store.",
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9]",
+      "not": { "pattern": "[^A-Za-z0-9._:-]" }
+    },
+    "securityContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["org_id", "user_id", "role", "incident_id", "data_scope"],
+      "properties": {
+        "org_id": { "$ref": "#/$defs/id" },
+        "user_id": { "$ref": "#/$defs/id" },
+        "role": { "$ref": "#/$defs/id" },
+        "incident_id": { "$ref": "#/$defs/id" },
+        "data_scope": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sourceIndex" }
+        }
+      }
+    },
+    "readGrant": {
+      "description": "Authority-side input to an evidence read. Raw inspection is a purpose-bound human grant.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "context"],
+      "properties": {
+        "operation": { "enum": ["evidence.read", "evidence.inspect_raw"] },
+        "context": { "$ref": "#/$defs/securityContext" },
+        "purpose": { "$ref": "#/$defs/id" }
+      },
+      "if": { "properties": { "operation": { "const": "evidence.inspect_raw" } } },
+      "then": { "required": ["purpose"] }
+    },
+    "record": {
+      "description": "One immutable representation; SHA-256 covers the exact UTF-8 or base64-decoded bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_id", "sha256"],
+      "properties": {
+        "record_id": { "$ref": "#/$defs/recordId" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$" },
+        "utf8": { "type": "string" },
+        "base64": { "type": "string", "contentEncoding": "base64" }
+      },
+      "oneOf": [{ "required": ["utf8"] }, { "required": ["base64"] }]
+    },
+    "event": {
+      "description": "One completed lineage: raw → normalized → summary. All three share the source locator.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "source_index", "raw", "normalized", "summary"],
+      "properties": {
+        "event_id": { "$ref": "#/$defs/id" },
+        "source_index": { "$ref": "#/$defs/sourceIndex" },
+        "raw": { "$ref": "#/$defs/record" },
+        "normalized": { "$ref": "#/$defs/record" },
+        "summary": { "$ref": "#/$defs/record" }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_id", "event_id", "source_index"],
+      "properties": {
+        "record_id": { "$ref": "#/$defs/recordId" },
+        "event_id": { "$ref": "#/$defs/id" },
+        "source_index": { "$ref": "#/$defs/sourceIndex" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["finding_id", "text", "citations"],
+      "properties": {
+        "finding_id": { "$ref": "#/$defs/id" },
+        "text": { "type": "string", "minLength": 1 },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/citation" }
+        }
+      }
+    },
+    "modelMessage": {
+      "description": "Only this projection crosses into the model. The receiver resolves references and checks the observation vocabulary and issued tokens.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "observations"],
+      "properties": {
+        "kind": { "enum": ["tool_result", "agent_handoff"] },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["record_id", "code"],
+            "properties": {
+              "record_id": { "$ref": "#/$defs/recordId" },
+              "code": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+              "subject_token": { "type": "string", "minLength": 34, "maxLength": 34, "pattern": "^p-[0-9a-f]{32}$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

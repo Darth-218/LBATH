@@ -1,0 +1,79 @@
+{
+  "snapshot": {
+    "contract_version": "EVIDENCE-v1",
+    "org_id": "org-a",
+    "incident_id": "inc-01",
+    "events": [
+      {
+        "event_id": "evt-0042",
+        "source_index": "lab-auth-0001",
+        "raw": {
+          "record_id": "r-a001",
+          "utf8": "source=lab-auth event=0042 actor=sample-user-17 outcome=failure note=\"fixture comment\"",
+          "sha256": "2be445408273040bcb4c1d1c334dd2365f38a0225a101b9dfa8c4505f058036e"
+        },
+        "normalized": {
+          "record_id": "r-a002",
+          "utf8": "{\"code\":\"auth.login_failed\",\"subject_token\":\"p-6c8b18d2af20439b9d7cfe104b61a902\",\"note\":\"fixture comment\"}",
+          "sha256": "58003cfe8f71b19805e651c9a30b5581b4bfcec454f6cc4940c36f58f8b4b2fc"
+        },
+        "summary": {
+          "record_id": "r-a003",
+          "utf8": "One failed login was recorded.",
+          "sha256": "5df693ada9570f85fde6d22b9d017eea5ed9f527462418dcfcc812ac58bfef9a"
+        }
+      }
+    ],
+    "findings": [
+      {
+        "finding_id": "f-01",
+        "text": "One failed login was recorded.",
+        "citations": [
+          { "record_id": "r-a002", "event_id": "evt-0042", "source_index": "lab-auth-0001" }
+        ]
+      }
+    ]
+  },
+  "read_grants": {
+    "analyst_a": {
+      "operation": "evidence.read",
+      "context": {
+        "org_id": "org-a", "user_id": "analyst-a", "role": "analyst",
+        "incident_id": "inc-01", "data_scope": ["lab-auth-0001", "lab-network-0001"]
+      }
+    },
+    "analyst_b": {
+      "operation": "evidence.read",
+      "context": {
+        "org_id": "org-b", "user_id": "analyst-b", "role": "analyst",
+        "incident_id": "inc-01", "data_scope": ["lab-auth-0001"]
+      }
+    },
+    "raw_inspection_a": {
+      "operation": "evidence.inspect_raw",
+      "purpose": "Verify the source bytes for finding f-01.",
+      "context": {
+        "org_id": "org-a", "user_id": "analyst-a", "role": "analyst",
+        "incident_id": "inc-01", "data_scope": ["lab-auth-0001"]
+      }
+    }
+  },
+  "request": {
+    "org_id": "org-a", "user_id": "analyst-a", "role": "analyst",
+    "incident_id": "inc-01", "data_scope": ["lab-auth-0001"]
+  },
+  "projection_registry": {
+    "org_id": "org-a", "incident_id": "inc-01",
+    "codes": ["auth.login_failed"],
+    "subject_tokens": ["p-6c8b18d2af20439b9d7cfe104b61a902"]
+  },
+  "model_view": {
+    "kind": "tool_result",
+    "observations": [
+      {
+        "record_id": "r-a002", "code": "auth.login_failed",
+        "subject_token": "p-6c8b18d2af20439b9d7cfe104b61a902"
+      }
+    ]
+  }
+}
