@@ -22,6 +22,25 @@
           "utf8": "One failed login was recorded.",
           "sha256": "5df693ada9570f85fde6d22b9d017eea5ed9f527462418dcfcc812ac58bfef9a"
         }
+      },
+      {
+        "event_id": "evt-0042",
+        "source_index": ".ds-lab-network-000001",
+        "raw": {
+          "record_id": "r-n001",
+          "utf8": "source=lab-network event=0042 activity=heartbeat",
+          "sha256": "11a553d28bb06fa07ae23627f1ef2027cf6d17889fce9637c4490ea09d9758cf"
+        },
+        "normalized": {
+          "record_id": "r-n002",
+          "utf8": "{\"code\":\"network.flow_seen\"}",
+          "sha256": "5549ae2de05ac36fdce6bf43cdbcf799e20ae77208bdfe9e548e21e06e9c9533"
+        },
+        "summary": {
+          "record_id": "r-n003",
+          "utf8": "One synthetic heartbeat flow was recorded.",
+          "sha256": "f3d6541e07df3df0fcfa10556e5279cfc8b116b7848b4ccb42ca238a33864355"
+        }
       }
     ],
     "findings": [
@@ -39,7 +58,7 @@
       "operation": "evidence.read",
       "context": {
         "org_id": "org-a", "user_id": "analyst-a", "role": "analyst",
-        "incident_id": "inc-01", "data_scope": ["lab-auth-0001", "lab-network-0001"]
+        "incident_id": "inc-01", "data_scope": ["lab-auth-0001", ".ds-lab-network-000001"]
       }
     },
     "analyst_b": {
@@ -64,7 +83,7 @@
   },
   "projection_registry": {
     "org_id": "org-a", "incident_id": "inc-01",
-    "codes": ["auth.login_failed"],
+    "codes": ["auth.login_failed", "network.flow_seen"],
     "subject_tokens": ["p-6c8b18d2af20439b9d7cfe104b61a902"]
   },
   "model_view": {

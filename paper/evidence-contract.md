@@ -11,7 +11,7 @@ model may see. A valid JSON shape proves neither provenance nor permission.
 
 | Retain together | Identity and contents |
 | --- | --- |
-| Raw event | The collector preserves the exact source bytes in restricted storage. The locator is `(org_id, incident_id, source_index, event_id)`. `source_index` is a concrete registered index or log partition, never a search alias or a row number in a result. |
+| Raw event | The collector preserves the exact source bytes in restricted storage. The locator is `(org_id, incident_id, source_index, event_id)`. `source_index` is the concrete registered index or log partition (for example, `.ds-lab-network-000001`), and `event_id` is native to that source. Neither an index alias nor a row number in a search result identifies the original event. |
 | Normalized record | A separately identified, versioned representation derived from the raw event. Normalizing or pseudonymizing must not change the raw bytes. |
 | Summary | A separately identified statement derived from the normalized record. It is a claim to check, never a replacement for either parent. |
 
@@ -38,14 +38,40 @@ locator fields with stored metadata. Reject the whole finding on a missing,
 ambiguous, corrupt or out-of-scope citation. A valid citation establishes what
 was observed; it does not establish that an interpretation is correct.
 
-The [proposed evaluator interface](https://github.com/Darth-218/LBATH/pull/40)
-uses `record_id` in a finding and `{record_id, event_id, sha256}` in frozen
-evidence, with optional host and timestamp. Export only in-scope, citable
-records in that shape; keep the protected source-index lookup in the store.
-Event IDs must be unambiguous within the export: if native IDs collide across
-sources, the adapter assigns stable event IDs and retains the native locators.
-The evaluator does not need raw payloads, identity mappings or hidden labels
-in the evidence export.
+### Freezing evidence for the evaluator
+
+The [evaluator](https://github.com/Darth-218/LBATH/pull/40) resolves findings
+by `record_id` and indexes events by `event_id` alone. A native ID such as
+`evt-0042` can occur in two sources. Preserve it and the source index in
+the store and in analyst citations. For the evaluator, use the
+[reference projection](../artifacts/evidence-contract-v1/evidence_export.py):
+
+1. Start with the citable records selected by the store for this run. Recheck
+   the read grant and the entire selection's scope before releasing any rows.
+2. Verify the bytes and bindings, then emit one `{record_id, event_id, sha256}`
+   row per distinct `record_id`, sorted by handle. Identical retries or shared
+   parents of revisions add no rows; a conflicting binding fails the export.
+   A new summary handle adds one row, associated with the same event. These
+   are the three required fields; the evaluator also accepts an authorized,
+   pseudonymized host and a timezone-aware timestamp when available.
+3. For **every** exported `event_id`, call `evaluator_event_id` on the full
+   native locator, even in a single-source run. In order, UTF-8 encode
+   `org_id`, `incident_id`, `source_index` and native `event_id`, without
+   case folding or Unicode normalization. Prefix each field's bytes with its
+   byte length as an unsigned 8-byte big-endian integer. The key is `evt-v1-`
+   plus the lowercase hex SHA-256 of the four concatenated, length-prefixed
+   fields. This key is for joining records, not for granting access or
+   replacing pseudonymization. Row order and the presence of other events
+   do not affect it.
+
+Every layer for one native event gets the same evaluator key. A finding still
+cites the original record handle; authorized resolution still yields the
+original index and event ID. For a new run, the harness and offline scorer use
+the same locator-to-key rule for event references, including answer keys.
+If an older reference is ambiguous and its source is unknown, stop rather
+than guessing. Previously frozen bundles stay paired with their original
+answer keys. No source-index mapping, raw bytes or hidden labels are included
+in the exported rows.
 
 ## Authorization at every component boundary
 
@@ -62,6 +88,8 @@ arguments, telemetry, a prompt or a bus message.
 2. Require the requested indices to be a subset of the grant. Select the
    storage partition by the trusted org and incident; require the **stored**
    source index of every returned record to be in the requested scope.
+   A dot-prefixed backing index requires the same exact grant as a visible
+   index. A stream name or wildcard cannot stand in for that grant.
 3. Enforce this on tool dispatch **and** result release, store writes and
    reads (including citation resolution), retrieval/cache hits, memory
    promotion, bus send/receive, and export. Recheck current access on replay.
@@ -123,13 +151,15 @@ With the separate `raw_inspection_a` grant, A can inspect its bytes. The model
 receives `auth.login_failed` and a subject token; it never receives the raw
 actor or the log's comment. Analyst B has a valid grant with the **same**
 incident and index names in a different organization. Even knowing the exact
-citation returns nothing.
+citation returns nothing. The example also contains a network flow from
+`.ds-lab-network-000001` with the same native ID as the login. With both
+indices in scope, the frozen export contains two events and six records.
 
 From the repository root, with the dependencies in
 [`research/requirements.txt`](../research/requirements.txt) available, run:
 
 ```sh
-python3 artifacts/evidence-contract-v1/test_contract.py -v
+python3 -B artifacts/evidence-contract-v1/test_contract.py -v
 bash scripts/check.sh docs
 ```
 
@@ -138,6 +168,8 @@ exercise the contract on synthetic data. The telemetry adapter (#8), scoped
 tools (#9), evidence store (#10), retrieval (#11) and bus (#19) must enforce
 it at their runtime boundaries. A change to the citation, authority or
 model-visible format requires a new contract version with migration examples.
+The [issue #7 notes](../artifacts/evidence-contract-v1/issue-7-notes.md)
+record the review findings and how to reproduce the real evaluator-loader check.
 
 Design sources: the research notes on [incident-scoped evidence and citations](../research/notes/arxiv-2409.02572.yaml),
 [deterministic verification](../research/notes/arxiv-2504.05006.yaml) and

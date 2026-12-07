@@ -15,10 +15,16 @@
   "$defs": {
     "id": { "type": "string", "pattern": "\\S", "not": { "pattern": "[\\u0000-\\u001f\\u007f]" } },
     "sourceIndex": {
-      "description": "Concrete, registered source partition; never a query or wildcard.",
+      "description": "Literal registered source partition, including dot-prefixed OpenSearch backing indices. Registration and grants are checked separately.",
       "type": "string",
-      "pattern": "^[A-Za-z0-9]",
-      "not": { "pattern": "[^A-Za-z0-9._:/-]" }
+      "pattern": "^[A-Za-z0-9.]",
+      "not": {
+        "anyOf": [
+          { "enum": [".", ".."] },
+          { "pattern": "^\\..*[:/]" },
+          { "pattern": "[^A-Za-z0-9._:/-]" }
+        ]
+      }
     },
     "recordId": {
       "description": "Opaque handle issued by the evidence store.",

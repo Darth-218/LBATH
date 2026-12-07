@@ -6,68 +6,24 @@ import json
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from typing import NamedTuple
 
 from jsonschema import Draft202012Validator, ValidationError
 
+from evidence_export import (
+    LAYERS, SCHEMA, authorized_scope, evaluator_event_id, export_evidence, verified_records,
+)
+
 
 HERE = Path(__file__).resolve().parent
-SCHEMA = Draft202012Validator(json.loads((HERE / "contract.schema.json").read_text(encoding="utf-8")))
 EXAMPLE = json.loads((HERE / "example.json").read_text(encoding="utf-8"))
-CONTEXT = SCHEMA.evolve(schema={"$ref": "#/$defs/securityContext"})
-READ_GRANT = SCHEMA.evolve(schema={"$ref": "#/$defs/readGrant"})
 CITATION = SCHEMA.evolve(schema={"$ref": "#/$defs/citation"})
 MODEL_MESSAGE = SCHEMA.evolve(schema={"$ref": "#/$defs/modelMessage"})
-LAYERS = ("raw", "normalized", "summary")
-
-
-class Record(NamedTuple):
-    source_index: str
-    event_id: str
-    layer: str
-    parent_id: str | None
-    sha256: str
-    payload: bytes | None
-
-
-def verified_records(snapshot):
-    """Resolve handles within one snapshot; identical retained parents can recur."""
-    SCHEMA.validate(snapshot)
-    records = {}
-    raw_ids = {}
-    for event in snapshot["events"]:
-        locator = (event["source_index"], event["event_id"])
-        raw_id = event["raw"]["record_id"]
-        if raw_ids.setdefault(locator, raw_id) != raw_id:
-            raise ValueError("conflicting raw event")
-        parent = None
-        for layer in LAYERS:
-            item = event[layer]
-            if "utf8" in item:
-                payload = item["utf8"].encode("utf-8")
-            else:
-                payload = base64.b64decode(item["base64"], validate=True)
-            if hashlib.sha256(payload).hexdigest() != item["sha256"]:
-                raise ValueError("record digest mismatch")
-            record = Record(*locator, layer, parent, item["sha256"], payload)
-            handle = item["record_id"]
-            if records.setdefault(handle, record) != record:
-                raise ValueError("record handle rebound")
-            parent = handle
-    return records
 
 
 def resolve(snapshot, read_grant, request, citations):
     """Check the whole finding against an independently authenticated read grant."""
-    if not READ_GRANT.is_valid(read_grant) or not CONTEXT.is_valid(request):
-        return None
-    granted = read_grant["context"]
-    if any(request[key] != granted[key] for key in ("org_id", "user_id", "role", "incident_id")):
-        return None
-    if any(request[key] != snapshot[key] for key in ("org_id", "incident_id")):
-        return None
-    scope = set(request["data_scope"])
-    if not scope.issubset(granted["data_scope"]) or not citations:
+    scope = authorized_scope(snapshot, read_grant, request)
+    if scope is None or not citations:
         return None
     try:
         records = verified_records(snapshot)
@@ -141,7 +97,8 @@ class EvidenceContractTest(unittest.TestCase):
         raw = self.snapshot["events"][0]["raw"]
         original = raw.pop("utf8").encode()
         raw["base64"] = base64.b64encode(original).decode("ascii")
-        self.snapshot["events"].append(deepcopy(self.snapshot["events"][0]))
+        retry = deepcopy(self.snapshot["events"][0])
+        self.snapshot["events"].append(retry)
         self.assertEqual(verified_records(self.snapshot)[raw["record_id"]].payload, original)
         raw["base64"] = base64.b64encode(original + b"\n").decode("ascii")
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
@@ -151,7 +108,7 @@ class EvidenceContractTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verified_records(self.snapshot)
         raw["base64"] = base64.b64encode(original).decode("ascii")
-        self.snapshot["events"][1]["source_index"] = "other-index"
+        retry["source_index"] = "other-index"
         with self.assertRaisesRegex(ValueError, "handle rebound"):
             verified_records(self.snapshot)
 
@@ -180,7 +137,7 @@ class EvidenceContractTest(unittest.TestCase):
                 self.assertIsNone(resolve(self.snapshot, self.grant, request, [self.citation]))
         for change in (
             {"user_id": "other"}, {"role": "other"}, {"incident_id": "other"},
-            {"data_scope": []}, {"data_scope": ["*"]}, {"data_scope": ["lab-network-0001"]},
+            {"data_scope": []}, {"data_scope": ["*"]}, {"data_scope": [".ds-lab-network-000001"]},
             {"data_scope": ["lab-auth-0001", "ungranted"]},
         ):
             with self.subTest(change=change):
@@ -189,18 +146,13 @@ class EvidenceContractTest(unittest.TestCase):
     def test_neither_a_handle_nor_a_claimed_source_is_sufficient(self):
         full_scope = self.grant["context"]
         for change in (
-            {"event_id": "other"}, {"source_index": "lab-network-0001"}, {"record_id": "unknown"},
+            {"event_id": "other"}, {"source_index": ".ds-lab-network-000001"}, {"record_id": "unknown"},
         ):
             with self.subTest(change=change):
                 self.assertIsNone(resolve(self.snapshot, self.grant, full_scope, [self.citation | change]))
 
     def test_multi_source_finding_is_released_in_full_or_not_at_all(self):
-        other = deepcopy(self.snapshot["events"][0])
-        other["event_id"] = "evt-0043"
-        other["source_index"] = "lab-network-0001"
-        for layer in LAYERS:
-            other[layer]["record_id"] += "-other"
-        self.snapshot["events"].append(other)
+        other = self.snapshot["events"][1]
         other_citation = {
             "event_id": other["event_id"], "source_index": other["source_index"],
             "record_id": other["normalized"]["record_id"],
@@ -208,7 +160,88 @@ class EvidenceContractTest(unittest.TestCase):
         citations = [self.citation, other_citation]
         self.assertIsNone(resolve(self.snapshot, self.grant, self.request, citations))
         both = resolve(self.snapshot, self.grant, self.grant["context"], citations)
-        self.assertEqual([record.source_index for record in both], ["lab-auth-0001", "lab-network-0001"])
+        self.assertEqual([record.source_index for record in both], ["lab-auth-0001", ".ds-lab-network-000001"])
+
+    def test_concrete_backing_index_can_be_cited_only_with_an_exact_grant(self):
+        network = self.snapshot["events"][1]
+        citation = {
+            "source_index": network["source_index"],
+            "event_id": network["event_id"],
+            "record_id": network["normalized"]["record_id"],
+        }
+        request = self.request | {"data_scope": [".ds-lab-network-000001"]}
+        resolved = resolve(self.snapshot, self.grant, request, [citation])
+        self.assertEqual(resolved[0].source_index, ".ds-lab-network-000001")
+        narrow_grant = self.grant | {"context": self.request}
+        self.assertIsNone(resolve(self.snapshot, narrow_grant, request, [citation]))
+        for invalid in (".", "..", "../other", ".ds-lab-*", ".ds-lab-00000?", "lab-a,lab-b"):
+            with self.subTest(index=invalid):
+                self.assertFalse(CITATION.is_valid(citation | {"source_index": invalid}))
+                bad_request = request | {"data_scope": [invalid]}
+                bad_grant = self.grant | {"context": bad_request}
+                self.assertIsNone(authorized_scope(self.snapshot, bad_grant, bad_request))
+
+    def test_export_ids_follow_the_native_locator_not_the_batch(self):
+        auth, network = self.snapshot["events"]
+        self.assertEqual(auth["event_id"], network["event_id"])
+        rows = export_evidence(self.snapshot, self.grant, self.grant["context"])
+        self.assertEqual(len(rows), 6)
+        by_handle = {row["record_id"]: row for row in rows}
+        auth_key = by_handle["r-a002"]["event_id"]
+        self.assertEqual(
+            auth_key, "evt-v1-09f0566c35b4e84db833c68f1ed52f13e9613a2f1b3e93dfb529e9af738d884f"
+        )
+        self.assertNotEqual(auth_key, by_handle["r-n002"]["event_id"])
+        for org, incident in (("org-b", "inc-01"), ("org-a", "inc-02")):
+            self.assertNotEqual(auth_key, evaluator_event_id(org, incident, auth["source_index"], auth["event_id"]))
+        for event in (auth, network):
+            key = evaluator_event_id("org-a", "inc-01", event["source_index"], event["event_id"])
+            for layer in LAYERS:
+                record = event[layer]
+                self.assertEqual(by_handle[record["record_id"]], {
+                    "record_id": record["record_id"], "event_id": key, "sha256": record["sha256"],
+                })
+        self.snapshot["events"].reverse()
+        self.assertEqual(export_evidence(self.snapshot, self.grant, self.grant["context"]), rows)
+        single_source = self.snapshot | {"events": [auth]}
+        self.assertEqual(
+            export_evidence(single_source, self.grant, self.request),
+            [by_handle[auth[layer]["record_id"]] for layer in LAYERS],
+        )
+
+    def test_export_retries_and_revisions_share_only_identical_records(self):
+        auth = self.snapshot["events"][0]
+        scope = self.grant["context"]
+        original = export_evidence(self.snapshot, self.grant, scope)
+        self.snapshot["events"].append(deepcopy(auth))
+        self.assertEqual(export_evidence(self.snapshot, self.grant, scope), original)
+
+        revision = deepcopy(auth)
+        text = "Reviewed: one failed login."
+        revision["summary"] = {
+            "record_id": "r-a004", "utf8": text, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+        }
+        self.snapshot["events"].append(revision)
+        rows = export_evidence(self.snapshot, self.grant, scope)
+        self.assertEqual(len(rows), len(original) + 1)
+        self.assertEqual([row for row in rows if row["record_id"] != "r-a004"], original)
+        by_handle = {row["record_id"]: row["event_id"] for row in rows}
+        self.assertEqual(by_handle["r-a003"], by_handle["r-a004"])
+
+        revision["summary"]["record_id"] = auth["summary"]["record_id"]
+        with self.assertRaisesRegex(ValueError, "record handle rebound"):
+            export_evidence(self.snapshot, self.grant, scope)
+
+    def test_export_denies_an_out_of_scope_selection(self):
+        with self.assertRaises(PermissionError):
+            export_evidence(self.snapshot, self.grant, self.request)
+        other = EXAMPLE["read_grants"]["analyst_b"]
+        with self.assertRaises(PermissionError):
+            export_evidence(self.snapshot, other, other["context"])
+        inspection = EXAMPLE["read_grants"]["raw_inspection_a"]
+        single_source = self.snapshot | {"events": self.snapshot["events"][:1]}
+        with self.assertRaises(PermissionError):
+            export_evidence(single_source, inspection, inspection["context"])
 
     def test_both_channels_rebuild_only_the_registered_fields(self):
         registry = EXAMPLE["projection_registry"]
