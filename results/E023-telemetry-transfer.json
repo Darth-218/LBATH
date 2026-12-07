@@ -1,0 +1,87 @@
+{
+  "deployment": "no-go",
+  "experiment": "E023-telemetry-transfer",
+  "lab_selection": "active-query-first",
+  "metrics": [
+    {
+      "background": 64,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 4,
+      "returned": 4,
+      "split": "reference",
+      "strategy": "active-query-first"
+    },
+    {
+      "background": 64,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 1,
+      "returned": 16,
+      "split": "reference",
+      "strategy": "fixed-rag"
+    },
+    {
+      "background": 2048,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 4,
+      "returned": 15,
+      "split": "held-tenant",
+      "strategy": "active-query-first"
+    },
+    {
+      "background": 2048,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 0,
+      "returned": 16,
+      "split": "held-tenant",
+      "strategy": "fixed-rag"
+    },
+    {
+      "background": 2048,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 4,
+      "returned": 15,
+      "split": "held-time",
+      "strategy": "active-query-first"
+    },
+    {
+      "background": 2048,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 0,
+      "returned": 16,
+      "split": "held-time",
+      "strategy": "fixed-rag"
+    },
+    {
+      "background": 16384,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 2,
+      "returned": 16,
+      "split": "held-both",
+      "strategy": "active-query-first"
+    },
+    {
+      "background": 16384,
+      "calls": 4,
+      "errors": 0,
+      "expected": 4,
+      "matched": 0,
+      "returned": 16,
+      "split": "held-both",
+      "strategy": "fixed-rag"
+    }
+  ]
+}
