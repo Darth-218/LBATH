@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Darth-218/LBATH/reproduce/manifest.schema.json",
   "title": "LBATH reproduction manifest",
-  "description": "Provenance for one published run: its inputs, the environment it was scored in, and the hash of the scorecard it must reproduce. Written by `python reproduce/verify.py --record`; do not hand-edit.",
+  "description": "Provenance for one published run: its inputs, the code that scored it, the environment, and the hash of the scorecard it must reproduce. Written by `python reproduce/verify.py --record`; do not hand-edit.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "manifest_version",
     "experiment_id",
+    "code",
     "bundle",
     "ground_truth",
     "scorecard",
@@ -23,6 +24,23 @@
       "type": "string",
       "minLength": 1,
       "description": "Must equal the experiment id inside the run bundle."
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "dirty"],
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Commit the scorecard was produced at, from `git rev-parse HEAD`. A verification at any other commit is a hard failure."
+        },
+        "dirty": {
+          "type": "boolean",
+          "description": "Whether the working tree had uncommitted changes when the scorecard was produced. A dirty tree cannot be reproduced from the commit alone."
+        }
+      },
+      "description": "The repository state that scored the run."
     },
     "bundle": {
       "$ref": "#/$defs/input",
@@ -58,7 +76,8 @@
       "properties": {
         "python": {
           "type": "string",
-          "description": "Interpreter that produced the scorecard."
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Interpreter that produced the scorecard, as major.minor.micro. A different major.minor is a hard failure; a different micro is a warning."
         },
         "evaluator_version": {
           "type": "string",
@@ -82,7 +101,8 @@
     "command": {
       "type": "string",
       "minLength": 1,
-      "description": "The exact command a reviewer runs to reproduce this run."
+      "pattern": "^python3? reproduce/verify\\.py \\S+$",
+      "description": "The exact command a reviewer runs to reproduce this run. It must name this manifest, which verify.py checks rather than trusting the text."
     },
     "notes": {
       "type": "string",
@@ -97,7 +117,8 @@
     "relative_path": {
       "type": "string",
       "minLength": 1,
-      "description": "POSIX path relative to the repository root, so a manifest keeps working when the repository is checked out elsewhere."
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!\\.\\.(?:/|$))(?!.*/\\.\\.(?:/|$))[\\s\\S]+$",
+      "description": "POSIX path relative to the repository root, so a manifest keeps working when the repository is checked out elsewhere. Absolute paths and `..` segments are rejected: a manifest must not be able to name a file outside the repository."
     },
     "input": {
       "type": "object",

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,6 +28,22 @@ FIXTURE_GT = REPO_ROOT / "evaluation" / "tests" / "fixtures" / "gt"
 def quiet(function, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         return function(*args, **kwargs)
+
+
+def tampered_manifest(root: str, **changes) -> Path:
+    """Copy the committed manifest into `root`, apply dotted changes, point `command` at it."""
+    manifest = copy.deepcopy(verify.load_manifest(FIXTURE_MANIFEST))
+    for dotted, value in changes.items():
+        target = manifest
+        *parents, leaf = dotted.split(".")
+        for key in parents:
+            target = target[key]
+        target[leaf] = value
+    path = Path(root) / "tampered.yaml"
+    if "command" not in changes:
+        manifest["command"] = f"python reproduce/verify.py {path}"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return path
 
 
 class DirectoryDigestTest(unittest.TestCase):
@@ -139,6 +157,178 @@ class LeakageAuditTest(unittest.TestCase):
 
         self.assertFalse(unacknowledged["passed"])
         self.assertTrue(acknowledged["passed"], acknowledged["detail"])
+
+
+class ManifestPathTest(unittest.TestCase):
+    """Finding 1: a manifest must not name a file outside the repository."""
+
+    def test_schema_rejects_paths_outside_the_repository(self) -> None:
+        for bad in ("../outside.json", "/etc/passwd", "C:/secret/bundle.json", "evaluation/../../x.json"):
+            with self.subTest(path=bad):
+                manifest = copy.deepcopy(verify.load_manifest(FIXTURE_MANIFEST))
+                manifest["bundle"]["path"] = bad
+
+                with tempfile.TemporaryDirectory() as root:
+                    path = Path(root) / "bad.yaml"
+                    path.write_text(json.dumps(manifest), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        verify.load_manifest(path)
+
+    def test_loader_refuses_a_path_that_escapes_the_repository(self) -> None:
+        for bad in ("../outside.json", "/etc/passwd"):
+            with self.subTest(path=bad):
+                with self.assertRaises(ValueError):
+                    verify._repo_path(bad)
+
+    def test_verify_fails_on_an_escaping_manifest_path(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            path = tampered_manifest(root, **{"bundle.path": "../outside.json"})
+
+            self.assertEqual(quiet(verify.main, [str(path)]), 1)
+
+
+class CodePinningTest(unittest.TestCase):
+    """Finding 2: the manifest pins the code, interpreter, and command it claims."""
+
+    def test_records_the_current_commit(self) -> None:
+        head = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+        self.assertEqual(verify.git_commit(), head)
+        self.assertEqual(verify.load_manifest(FIXTURE_MANIFEST)["code"]["commit"], head)
+
+    def test_fails_when_the_code_commit_differs(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            path = tampered_manifest(root, **{"code.commit": "0" * 40})
+
+            self.assertEqual(quiet(verify.main, [str(path)]), 1)
+
+    def test_fails_when_the_python_version_is_a_lie(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            path = tampered_manifest(root, **{"environment.python": "0.0.0"})
+
+            self.assertEqual(quiet(verify.main, [str(path)]), 1)
+
+    def test_fails_when_the_command_names_another_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            path = tampered_manifest(
+                root, command="python reproduce/verify.py reproduce/manifests/other.yaml"
+            )
+
+            self.assertEqual(quiet(verify.main, [str(path)]), 1)
+
+    def test_record_refuses_a_manifest_outside_the_repository(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            path = tampered_manifest(root)
+
+            self.assertEqual(quiet(verify.main, [str(path), "--record", "--force"]), 1)
+
+
+class GroundTruthCoverageTest(unittest.TestCase):
+    """Findings 3 and 4: the gate looks everywhere and fails closed."""
+
+    def test_detects_a_copy_outside_the_named_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            ground_truth = Path(root) / "gt"
+            ground_truth.mkdir()
+            episode = ground_truth / "e-99.json"
+            episode.write_text('{"episode_id": "e-99", "steps": []}', encoding="utf-8")
+            published = Path(root) / "paper"
+            published.mkdir()
+            copy_path = published / "appendix.json"
+            copy_path.write_bytes(episode.read_bytes())
+
+            offenders = leakage_audit.find_ground_truth_copies(
+                [copy_path], ground_truth, acknowledged=set()
+            )
+
+        self.assertEqual(len(offenders), 1)
+        self.assertIn("byte-identical", offenders[0])
+
+    def test_detects_a_reformatted_ground_truth_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            ground_truth = Path(root) / "gt"
+            ground_truth.mkdir()
+            (ground_truth / "e-99.json").write_text(
+                '{"episode_id": "e-99", "steps": [{"step_id": "s1", "tactic": "Execution"}]}',
+                encoding="utf-8",
+            )
+            pretty = Path(root) / "appendix.json"
+            pretty.write_text(
+                json.dumps(
+                    {"episode_id": "e-99", "steps": [{"step_id": "s1", "tactic": "Execution"}]},
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+
+            offenders = leakage_audit.find_ground_truth_copies(
+                [pretty], ground_truth, acknowledged=set()
+            )
+
+        self.assertEqual(len(offenders), 1)
+        self.assertIn("episode", offenders[0])
+
+    def test_fails_closed_when_git_is_unavailable(self) -> None:
+        original = leakage_audit.subprocess.run
+
+        def unavailable(*args, **kwargs):
+            raise OSError("git not found")
+
+        leakage_audit.subprocess.run = unavailable
+        try:
+            result = leakage_audit.check_published_ground_truth(FIXTURE_GT, [FIXTURE_GT])
+            overridden = leakage_audit.check_published_ground_truth(
+                FIXTURE_GT, [FIXTURE_GT], allow_unverified_git=True
+            )
+        finally:
+            leakage_audit.subprocess.run = original
+
+        self.assertFalse(result["passed"])
+        self.assertTrue(overridden["passed"], overridden["detail"])
+
+    def test_allow_tracked_only_accepts_the_synthetic_fixture(self) -> None:
+        result = leakage_audit.check_published_ground_truth(
+            FIXTURE_GT, [REPO_ROOT / "evaluation" / "hidden" / "some-dataset"]
+        )
+
+        self.assertFalse(result["passed"])
+        self.assertIn("synthetic", result["detail"])
+
+
+class PublicationFormatTest(unittest.TestCase):
+    """Finding 5: the surfaces a paper is actually published in are scanned."""
+
+    def test_scans_csv_and_tex_publication_formats(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            csv_path = Path(root) / "results.csv"
+            csv_path.write_text("step,event,tactic\ns1,m1,Initial Access\n", encoding="utf-8")
+            tex_path = Path(root) / "appendix.tex"
+            tex_path.write_text("The step m1 covers Initial Access.\n", encoding="utf-8")
+
+            files, oversized = leakage_audit.iter_text_files([Path(root)], excluded=[])
+            result = leakage_audit.check_label_pairing(leakage_audit.load_ground_truth(FIXTURE_GT), files)
+
+        self.assertEqual(oversized, [])
+        self.assertEqual({path.suffix for path in files}, {".csv", ".tex"})
+        self.assertFalse(result["passed"], result["detail"])
+        self.assertIn("results.csv:2", result["detail"])
+
+    def test_oversized_files_are_reported_not_silently_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            big = Path(root) / "big.csv"
+            big.write_text("step,event,tactic\ns1,m1,Initial Access\n", encoding="utf-8")
+
+            files, oversized = leakage_audit.iter_text_files([Path(root)], excluded=[], max_bytes=4)
+            result = leakage_audit.check_scan_coverage(oversized, max_bytes=4)
+
+        self.assertEqual(files, [])
+        self.assertEqual(len(oversized), 1)
+        self.assertFalse(result["passed"])
 
 
 if __name__ == "__main__":
