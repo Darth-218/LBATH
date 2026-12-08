@@ -11,7 +11,7 @@ See `evaluation/README.md` for why the ground truth is not in the bundle.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -180,6 +180,51 @@ def _require(condition: bool, message: str) -> None:
         raise BundleError(message)
 
 
+def _merge_event_metadata(
+    by_event: dict[str, EvidenceRecord], record: EvidenceRecord
+) -> None:
+    """Keep one canonical host/timestamp per event, independent of order.
+
+    Several records can describe one event (raw, normalized, summary), and some
+    of them legitimately carry no host or no timestamp. Taking whichever record
+    happened to be read first made credit depend on bundle ordering: a null
+    record in front of a good one moved a rollout from 0.50 to 0.25. The
+    canonical record is the first non-null value for each field, and two records
+    that disagree on a non-null value are a bundle error, because there is then
+    no single truth to score against.
+    """
+    current = by_event.get(record.event_id)
+    if current is None:
+        by_event[record.event_id] = record
+        return
+    _require(
+        not (
+            current.host is not None
+            and record.host is not None
+            and current.host != record.host
+        ),
+        f"event {record.event_id!r}: records {current.record_id!r} and "
+        f"{record.record_id!r} disagree on host "
+        f"({current.host!r} vs {record.host!r})",
+    )
+    _require(
+        not (
+            current.timestamp is not None
+            and record.timestamp is not None
+            and current.timestamp != record.timestamp
+        ),
+        f"event {record.event_id!r}: records {current.record_id!r} and "
+        f"{record.record_id!r} disagree on timestamp",
+    )
+    by_event[record.event_id] = replace(
+        current,
+        host=current.host if current.host is not None else record.host,
+        timestamp=current.timestamp
+        if current.timestamp is not None
+        else record.timestamp,
+    )
+
+
 def validate_bundle_document(document: object, schema_path: Path = BUNDLE_SCHEMA_PATH) -> None:
     """Check a parsed bundle against the published input schema."""
     schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
@@ -245,7 +290,7 @@ def _build_bundle(document: dict) -> RunBundle:
             f"duplicate evidence record_id {record.record_id!r}",
         )
         records[record.record_id] = record
-        by_event.setdefault(record.event_id, record)
+        _merge_event_metadata(by_event, record)
 
     actions_scored = document["actions_scored"]
     cost_matrix = document.get("cost_matrix")
@@ -275,6 +320,14 @@ def _build_bundle(document: dict) -> RunBundle:
                         f"cites unknown record {pointer!r}",
                     )
             raw_actions = raw_rollout.get("actions") or []
+            raw_trace = raw_rollout["retrieval"]["trace"]
+            _require(
+                raw_rollout["retrieval"]["queries"] == len(raw_trace),
+                f"{episode_id}/seed {seed}: retrieval.queries is "
+                f"{raw_rollout['retrieval']['queries']} but the trace has "
+                f"{len(raw_trace)} entr{'y' if len(raw_trace) == 1 else 'ies'}; "
+                "query cost would be reported from a number the trace cannot support",
+            )
             if actions_scored:
                 _require(
                     raw_rollout.get("actions") is not None,
@@ -334,7 +387,7 @@ def _build_bundle(document: dict) -> RunBundle:
                                 query=item["query"],
                                 result_ids=tuple(item["result_ids"]),
                             )
-                            for item in raw_rollout["retrieval"]["trace"]
+                            for item in raw_trace
                         ),
                     ),
                     first_hit_latency_s=raw_rollout.get("first_hit_latency_s"),
@@ -405,7 +458,14 @@ def load_ground_truth(directory: str | Path, bundle: RunBundle) -> dict[str, "Gr
             raise BundleError(
                 f"missing ground truth for {episode.episode_id!r}: expected {path}"
             )
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise BundleError(f"cannot read ground truth {path}: {exc}") from exc
+        try:
+            raw = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise BundleError(f"ground truth {path} is not valid JSON: {exc}") from exc
         malicious = tuple(raw["malicious_event_ids"])
         steps = tuple(
             GtStep(

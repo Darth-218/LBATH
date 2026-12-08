@@ -4,7 +4,7 @@ The evaluator turns one frozen run into one `SCORECARD-v1` scorecard. It is the
 thing that makes C1–C4 in [`paper/method.md`](../paper/method.md) measurable, and
 the thing every paper table in `results/` is generated from.
 
-**Status.** The scoring core is implemented and tested (37 unit/end-to-end
+**Status.** The scoring core is implemented and tested (44 unit/end-to-end
 tests). What remains for #12 is not code but the parts that depend on phases 1
 and 3: the TTP corpus (#13), the run harness that writes bundles, and the
 figures. See [§8](#8-what-is-deliberately-not-here).
@@ -160,7 +160,21 @@ changes a number).
 9. **Bars live in `contract.py` and are provisional.** They are the ones frozen
    in `paper/method.md` §8, pending R-20 (#26); `failed_bars` names every
    threshold that was missed, so a reviewer can see which bar moved.
-10. **Actions are either scored or absent.** A rollout that records actions in a
+10. **Evidence metadata is canonical per event, not first-seen.** Several records
+    can describe one event, and a raw record may carry no host or no timestamp.
+    Taking whichever record the loader saw first made credit depend on bundle
+    ordering (a null record in front of a good one moved a rollout from `0.50`
+    to `0.25`). The canonical record takes the first non-null host and the first
+    non-null timestamp per event; two records that disagree on a non-null value
+    are a bundle error, because there is then no single truth to score against.
+11. **`retrieval.queries` is the trace length.** The count is reported as a
+    cost diagnostic, so a count the trace cannot support is rejected rather
+    than quietly reported (`queries: 99` on a one-entry trace).
+12. **Unreadable inputs are `BundleError`s, and the CLI never tracebacks.** A
+    missing, unreadable, or malformed ground-truth file is wrapped as a bundle
+    error, and `python -m lbath_eval` catches `ScorecardError` as well, so every
+    failure prints one `error:` line and exits 1.
+13. **Actions are either scored or absent.** A rollout that records actions in a
     bundle with `actions_scored: false` is rejected rather than having them
     silently dropped and regret reported as `null`. When actions are scored,
     every `target_event_id` must resolve to an event in the evidence snapshot;
@@ -170,9 +184,10 @@ changes a number).
 ## 7. Verification
 
 ```bash
-# 37 tests: ladder, duplicate collapsing, assignment optimality, aggregation,
-# regret, leakage, bundle integrity, single-episode bars, end-to-end schema
-# validity, determinism
+# 44 tests: ladder, duplicate collapsing, assignment optimality, aggregation,
+# pooled per-tactic recall, regret, leakage, bundle integrity (metadata
+# conflicts, query counts, actions, GT errors), CLI error paths,
+# single-episode bars, end-to-end schema validity, determinism
 python -m unittest discover -s evaluation -t evaluation
 
 # score the synthetic fixture (not a measurement)

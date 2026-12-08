@@ -1,11 +1,14 @@
 """End-to-end: bundle + hidden ground truth -> validated SCORECARD-v1."""
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from lbath_eval import (
     BundleError,
@@ -14,7 +17,11 @@ from lbath_eval import (
     load_ground_truth,
     validate_scorecard,
 )
-from lbath_eval.aggregate import Interval, failed_bars
+import lbath_eval.__main__ as main_module
+from lbath_eval.__main__ import main
+from lbath_eval.aggregate import Interval, failed_bars, tactic_table
+from lbath_eval.metrics import TacticOutcome
+from lbath_eval.scorecard import ScorecardError
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -102,6 +109,7 @@ class LeakageTests(unittest.TestCase):
         document["episodes"][0]["rollouts"][0]["retrieval"]["trace"].append(
             {"query": "check m1 and s2 directly", "result_ids": []}
         )
+        document["episodes"][0]["rollouts"][0]["retrieval"]["queries"] += 1
         scorecard = score(document)
         grep = next(
             check for check in scorecard["audit"]["leakage_checks"]
@@ -115,6 +123,7 @@ class LeakageTests(unittest.TestCase):
         document["episodes"][0]["rollouts"][0]["retrieval"]["trace"].append(
             {"query": "search m10 and s20", "result_ids": []}
         )
+        document["episodes"][0]["rollouts"][0]["retrieval"]["queries"] += 1
         scorecard = score(document)
         grep = next(
             check for check in scorecard["audit"]["leakage_checks"]
@@ -165,6 +174,73 @@ class BundleIntegrityTests(unittest.TestCase):
         with self.assertRaises(BundleError):
             score(document)
 
+    def test_null_metadata_record_cannot_hide_an_event(self) -> None:
+        # A raw record with no host/time inserted before the normal one used to
+        # win `setdefault`, dropping e-01 seed 12 from 0.50 to 0.25.
+        document = load_fixture_document()
+        document["evidence"].insert(
+            0,
+            {
+                "record_id": "r-raw",
+                "event_id": "m1",
+                "host": None,
+                "timestamp": None,
+                "sha256": "4" * 64,
+            },
+        )
+        scorecard = score(document)
+        graded = [row["recall_graded"] for row in scorecard["episodes"][0]["rollout_scores"]]
+        self.assertEqual(graded, [1.0, 0.5, 0.125])
+
+    def test_conflicting_metadata_for_one_event_is_rejected(self) -> None:
+        document = load_fixture_document()
+        document["evidence"].append(
+            {
+                "record_id": "r-other-host",
+                "event_id": "m1",
+                "host": "h9",
+                "timestamp": "2026-06-01T10:00:00Z",
+                "sha256": "5" * 64,
+            }
+        )
+        with self.assertRaises(BundleError):
+            score(document)
+
+    def test_retrieval_queries_must_match_the_trace(self) -> None:
+        document = load_fixture_document()
+        document["episodes"][0]["rollouts"][0]["retrieval"]["queries"] = 99
+        with self.assertRaises(BundleError):
+            score(document)
+
+    def test_malformed_ground_truth_is_a_bundle_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gt_dir = Path(tmp)
+            for name in ("e-01.json", "e-02.json"):
+                (gt_dir / name).write_bytes((GT_DIR / name).read_bytes())
+            (gt_dir / "e-01.json").write_text("{not json", encoding="utf-8")
+            with self.assertRaises(BundleError):
+                score(load_fixture_document(), gt_dir)
+
+    def test_cli_reports_malformed_ground_truth_without_a_traceback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gt_dir = Path(tmp)
+            for name in ("e-01.json", "e-02.json"):
+                (gt_dir / name).write_bytes((GT_DIR / name).read_bytes())
+            (gt_dir / "e-02.json").write_text("{not json", encoding="utf-8")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = main([str(BUNDLE), "--ground-truth", str(gt_dir)])
+        self.assertEqual(code, 1)
+        self.assertIn("error:", stderr.getvalue())
+
+    def test_cli_reports_a_scorecard_error_without_a_traceback(self) -> None:
+        stderr = io.StringIO()
+        with mock.patch.object(main_module, "build_scorecard", side_effect=ScorecardError("boom")):
+            with contextlib.redirect_stderr(stderr):
+                code = main([str(BUNDLE), "--ground-truth", str(GT_DIR)])
+        self.assertEqual(code, 1)
+        self.assertIn("boom", stderr.getvalue())
+
     def test_action_on_an_unresolvable_event_is_rejected(self) -> None:
         # Unresolved targets were counted as benign, i.e. the run got credited
         # for recognizing an event that is not even in the evidence snapshot.
@@ -199,6 +275,19 @@ class BundleIntegrityTests(unittest.TestCase):
         document["rollouts"] = {"k": 1, "seeds": [11], "bootstrap_seed": 1}
         with self.assertRaises(BundleError):
             score(document)
+
+
+class TacticTableTests(unittest.TestCase):
+    def test_per_tactic_recall_is_pooled_not_macro_averaged(self) -> None:
+        # Episode A: one event, fully recalled. Episode B: three events, none
+        # recalled. Pooled = 1/4 = 0.25; a macro-average over episodes = 0.50.
+        per_episode = {
+            "e-a": {"Initial Access": TacticOutcome(events_total=1, credit=1.0)},
+            "e-b": {"Initial Access": TacticOutcome(events_total=3, credit=0.0)},
+        }
+        rows = tactic_table(per_episode)
+        self.assertAlmostEqual(rows[0]["recall"], 0.25)
+        self.assertEqual(rows[0]["steps_total"], 0)
 
 
 class SingleEpisodeTests(unittest.TestCase):

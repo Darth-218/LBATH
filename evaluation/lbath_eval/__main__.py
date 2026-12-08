@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .bundle import BundleError, load_bundle, load_ground_truth
-from .scorecard import build_scorecard, write_scorecard
+from .scorecard import ScorecardError, build_scorecard, write_scorecard
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
         bundle = load_bundle(args.bundle)
         ground_truth = load_ground_truth(args.ground_truth, bundle)
         scorecard = build_scorecard(bundle, ground_truth)
-    except BundleError as exc:
+    except (BundleError, ScorecardError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
