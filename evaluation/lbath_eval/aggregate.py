@@ -1,9 +1,15 @@
 """Aggregation, intervals, and passing bars (method sections 5 and 8).
 
-Every aggregate is a macro-average over episodes: an episode with 400 events
-must not outweigh one with 4. Intervals are percentile bootstraps over
+The headline aggregates are macro-averages over episodes: an episode with 400
+events must not outweigh one with 4. Intervals are percentile bootstraps over
 episodes, not over events, and the bootstrap seed travels with the run so the
 interval is reproducible.
+
+The one exception is the per-tactic table: its `recall` is pooled over
+episode-rollouts, not macro-averaged, because the section 8 bar applies to the
+pooled quantity and because pooling keeps `steps_total`/`steps_covered` exact
+integers. That choice is written down in `evaluation/README.md` decision 4 and
+pinned by `tests/test_pipeline.py::TacticTableTests`.
 """
 from __future__ import annotations
 
