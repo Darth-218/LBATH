@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: %s [docs|research|all]\n' "${0##*/}" >&2
+  printf 'usage: %s [docs|research|experiments|all]\n' "${0##*/}" >&2
 }
 
 if (( $# > 1 )); then
@@ -16,6 +16,15 @@ cd "$root"
 
 run_docs() {
   python3 scripts/check_links.py
+}
+
+run_experiments() {
+  if ! python3 -c "import jsonschema, yaml" >/dev/null 2>&1; then
+    printf 'Missing experiment dependencies. Run: pip install jsonschema PyYAML\n' >&2
+    exit 1
+  fi
+
+  python3 experiments/validate_registry.py
 }
 
 run_research() {
@@ -41,9 +50,13 @@ case "$mode" in
   research)
     run_research
     ;;
+  experiments)
+    run_experiments
+    ;;
   all)
     run_docs
     run_research
+    run_experiments
     ;;
   *)
     usage

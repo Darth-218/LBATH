@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lbath.local/schemas/experiment-registry/v1",
+  "title": "LBATH experiment registry",
+  "type": "object",
+  "required": ["registry_version", "experiments"],
+  "additionalProperties": false,
+  "properties": {
+    "registry_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "experiments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "issue",
+          "status",
+          "description",
+          "inputs",
+          "outputs",
+          "artifacts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^E[0-9]{3}-[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "title": { "type": "string", "minLength": 1 },
+          "issue": { "type": "string", "minLength": 1 },
+          "research_question": {
+            "type": ["string", "null"],
+            "pattern": "^RQ[0-9]+$"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["planned", "registered", "completed", "fixture"]
+          },
+          "description": { "type": "string", "minLength": 1 },
+          "config": { "type": ["object", "null"] },
+          "command": { "type": ["string", "null"] },
+          "inputs": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "outputs": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "artifacts": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "decision": { "type": ["string", "null"] },
+          "notes": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}
