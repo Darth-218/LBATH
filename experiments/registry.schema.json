@@ -42,7 +42,7 @@
             "enum": ["planned", "registered", "completed", "fixture"]
           },
           "description": { "type": "string", "minLength": 1 },
-          "config": {},
+          "config": { "type": ["object", "null"] },
           "command": { "type": ["string", "null"] },
           "inputs": {
             "type": "array",

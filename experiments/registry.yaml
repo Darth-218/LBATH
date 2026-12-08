@@ -64,7 +64,6 @@ experiments:
     decision: null
     notes: "Registered before the run; status stays no-go until admission targets are met."
 
-
   - id: E001-single-hunter-baseline
     title: Single-hunter baseline (Suite O and Suite A)
     issue: "#18"
