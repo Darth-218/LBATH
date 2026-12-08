@@ -11,7 +11,8 @@ from datetime import datetime
 from typing import Callable
 
 from .normalize import (
-    CODES, ID, UTC, Normalized, Source, encode, evidence, normalize, parse_time, same_indexed_document, utc_text,
+    CODES, ID, UTC, Normalized, Source, bound_document, encode, evidence, normalize_bound, parse_time,
+    same_indexed_document, utc_text,
 )
 
 
@@ -27,6 +28,16 @@ def handle(locator, layer, parent, checksum):
     # A changed raw delivery must collide with (and be compared to) the original.
     binding = [*locator, layer, parent, None if layer == "raw" else checksum]
     return "r-" + digest(encode(binding))
+
+
+def raw_handle(db, locator):
+    original = handle(locator, "raw", None, None)
+    retired = db.execute("SELECT 1 FROM quarantined_deliveries WHERE original_id=?", (original,)).fetchone()
+    return original if retired is None else original + ":verified"
+
+
+def finding_handle(org, incident, finding_id):
+    return "f-" + digest(encode([org, incident, finding_id]))
 
 
 @dataclass(frozen=True)
@@ -91,18 +102,57 @@ class Store:
                 self.db.execute("ALTER TABLE findings ADD COLUMN required_scope TEXT")
                 self.db.execute("ALTER TABLE hunts ADD COLUMN evidence_cutoff INTEGER")
                 self.db.execute("PRAGMA user_version=1")
-            elif version != 1:
+                version = 1
+            if version == 1:
+                self._upgrade_custody_and_hunts()
+                self.db.execute("PRAGMA user_version=2")
+            elif version != 2:
                 raise ValueError(f"unsupported evidence database version: {version}")
+
+    def _upgrade_custody_and_hunts(self):
+        self.db.execute("""
+            CREATE TABLE quarantined_deliveries (
+                org TEXT NOT NULL, incident TEXT NOT NULL, source TEXT NOT NULL, native TEXT NOT NULL,
+                adapter TEXT NOT NULL, writer TEXT NOT NULL, reason TEXT NOT NULL,
+                recorded TEXT NOT NULL, sha TEXT NOT NULL, payload BLOB NOT NULL,
+                original_id TEXT UNIQUE, legacy_seq INTEGER UNIQUE,
+                PRIMARY KEY(org,incident,source,native,adapter,writer,reason,sha)
+            )
+        """)
+        # Older raw-only rows have no attested adapter or successful identity check.
+        # Preserve the receipt and retire its handle before freeing the claimed locator.
+        self.db.execute("""
+            INSERT INTO quarantined_deliveries
+            SELECT org,incident,source,native,'unknown',writer,'legacy_unverified',recorded,sha,payload,id,ingest_seq
+            FROM records r WHERE layer='raw' AND NOT EXISTS (SELECT 1 FROM records n WHERE n.parent=r.id)
+        """)
+        self.db.execute("DELETE FROM records WHERE id IN (SELECT original_id FROM quarantined_deliveries)")
+        self.db.execute("ALTER TABLE findings ADD COLUMN handle TEXT")
+        self.db.create_function("finding_handle", 3, finding_handle)
+        self.db.execute("UPDATE findings SET handle=finding_handle(org,incident,id)")
+        self.db.execute("CREATE UNIQUE INDEX finding_handles ON findings(handle)")
+        self.db.execute("ALTER TABLE hunts ADD COLUMN fixed_ids BLOB")
+        self.db.execute("""ALTER TABLE hunts ADD COLUMN trace_state TEXT NOT NULL DEFAULT 'legacy'
+                           CHECK(trace_state IN ('legacy','open','sealed'))""")
+        self.db.execute("""
+            CREATE TABLE dispatchers(id INTEGER PRIMARY KEY, hunt TEXT NOT NULL REFERENCES hunts(id),
+                                     dispatched INTEGER CHECK(dispatched>=0))
+        """)
+        self.db.execute("CREATE INDEX dispatchers_hunt ON dispatchers(hunt)")
+        self.db.execute("ALTER TABLE calls ADD COLUMN dispatcher INTEGER REFERENCES dispatchers(id)")
+        self.db.execute("ALTER TABLE calls ADD COLUMN dispatch_no INTEGER CHECK(dispatch_no>=1)")
+        self.db.execute("CREATE UNIQUE INDEX calls_dispatcher ON calls(dispatcher,dispatch_no)")
 
     def close(self):
         self.db.close()
 
     def _append(self, locator, layer, parent, payload, writer, at=None, code=None, hit_source=None):
         sha = digest(payload)
-        record_id = handle(locator, layer, parent, sha)
+        record_id = raw_handle(self.db, locator) if layer == "raw" else handle(locator, layer, parent, sha)
         inserted = self.db.execute("""
             INSERT INTO records(org,incident,source,native,layer,id,parent,payload,sha,writer,recorded,at,code,ingest_seq)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(ingest_seq),0)+1 FROM records))
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1+MAX((SELECT COALESCE(MAX(ingest_seq),0) FROM records),
+                                                    (SELECT COALESCE(MAX(legacy_seq),0) FROM quarantined_deliveries)))
             ON CONFLICT(id) DO NOTHING
         """, (*locator, layer, record_id, parent, payload, sha, writer, now(), at, code))
         if not inserted.rowcount:
@@ -117,15 +167,32 @@ class Store:
                 raise ValueError("conflicting evidence delivery")
         return record_id
 
+    def _quarantine(self, source, native, raw, reason):
+        with self.db:
+            self.db.execute("""
+                INSERT INTO quarantined_deliveries(org,incident,source,native,adapter,writer,reason,recorded,sha,payload)
+                VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(org,incident,source,native,adapter,writer,reason,sha) DO NOTHING
+            """, (source.org, source.incident, source.index, native, source.adapter, source.collector,
+                  reason, now(), digest(raw), raw))
+
     def ingest(self, source: Source, native: str, raw: bytes) -> str:
         if not ID.is_valid(native) or not isinstance(raw, bytes):
             raise ValueError("collector must supply a native event ID and exact bytes")
         locator = (source.org, source.incident, source.index, native)
-        with self.db:
-            hit_source = source if source.adapter == "opensearch" else None
-            raw_id = self._append(locator, "raw", None, raw, source.collector, hit_source=hit_source)
-        # If decoding fails (or the process stops), raw custody survives; retry is safe.
-        event = normalize(source, native, raw)
+        try:
+            document = bound_document(source, native, raw)
+        except ValueError:
+            self._quarantine(source, native, raw, "unverified_locator")
+            raise
+        try:
+            with self.db:
+                hit_source = source if source.adapter == "opensearch" else None
+                raw_id = self._append(locator, "raw", None, raw, source.collector, hit_source=hit_source)
+        except ValueError:
+            self._quarantine(source, native, raw, "conflicting_capture")
+            raise
+        # A verified locator remains inspectable even if event decoding fails.
+        event = normalize_bound(source, native, document)
         writer = f"TELEMETRY-v1/{source.adapter}"
         with self.db:
             norm_id = self._append(locator, "normalized", raw_id, event.bytes(), writer,
@@ -168,7 +235,7 @@ class Store:
             if not schema.is_valid(citation) or citation["source_index"] not in scope:
                 raise PermissionError("evidence denied")
             locator = (request["org_id"], request["incident_id"], citation["source_index"], citation["event_id"])
-            record_id = handle(locator, "raw", None, None)
+            record_id = raw_handle(self.db, locator)
             if citation["record_id"] != record_id:
                 raise PermissionError("evidence denied")
             row = self.db.execute("""
@@ -186,8 +253,8 @@ class Store:
                                  principal.get("user_id"), principal.get("role"), record_id, purpose, decision))
 
     def save_finding(self, reader: Reader, writer_grant: Callable[[], dict], finding_id: str,
-                     text: str, handles: list[str]) -> dict:
-        """A host-side claim writer must have both append authority and citation access."""
+                     text: str, handles: list[str]) -> str:
+        """Append a protected claim and return only its transportable reference."""
         request = reader._request
 
         def check_writer():
@@ -208,15 +275,16 @@ class Store:
         finding = {"finding_id": finding_id, "text": text, "citations": citations}
         evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/finding"}).validate(finding)
         key = (request["org_id"], request["incident_id"], finding_id)
+        reference = finding_handle(*key)
         stored_scope = json.dumps(required)
         document = encode(finding)
         with self.db:
             if check_writer() != required:
                 raise PermissionError("finding scope changed")
             cursor = self.db.execute("""
-                INSERT INTO findings(org,incident,id,document,writer,recorded,required_scope)
-                VALUES (?,?,?,?,?,?,?) ON CONFLICT(org,incident,id) DO NOTHING
-            """, (*key, document, request["user_id"], now(), stored_scope))
+                INSERT INTO findings(org,incident,id,document,writer,recorded,required_scope,handle)
+                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(org,incident,id) DO NOTHING
+            """, (*key, document, request["user_id"], now(), stored_scope, reference))
             if not cursor.rowcount:
                 prior = self.db.execute("""
                     SELECT document,required_scope FROM findings WHERE org=? AND incident=? AND id=?
@@ -225,8 +293,7 @@ class Store:
                     raise PermissionError("finding append denied")
                 if prior["document"] != document:
                     raise ValueError("conflicting finding")
-        # Return only the writer's submitted text and the handles just verified.
-        return finding
+        return reference
 
 
 class Reader:
@@ -294,7 +361,10 @@ class Reader:
             elif locator != leaf_locator or row["layer"] != expected:
                 raise ValueError("invalid evidence parent")
             sha = digest(row["payload"])
-            if row["sha"] != sha or handle(locator, row["layer"], row["parent"], sha) != row["id"]:
+            issued = handle(locator, row["layer"], row["parent"], sha)
+            if row["layer"] == "raw" and row["id"] != issued:
+                issued = raw_handle(self._db, locator)
+            if row["sha"] != sha or row["id"] != issued:
                 raise ValueError("evidence integrity check failed")
             if row["layer"] == "normalized":
                 event = Normalized(**json.loads(row["payload"]))
@@ -377,10 +447,22 @@ class Reader:
         return {"record_id": record_id, "source_index": row["source"], "event_id": row["native"]}
 
     def finding(self, finding_id: str) -> dict:
+        """Local lookup by incident-specific finding ID."""
+        return self._finding(finding_id, by_handle=False)
+
+    def resolve_finding(self, reference: str) -> dict:
+        """A transported handle is not a grant; reauthorize the complete narrative."""
+        return self._finding(reference, by_handle=True)
+
+    def _finding(self, value: str, *, by_handle: bool) -> dict:
         scope = self._scope()
+        org, incident = self._request["org_id"], self._request["incident_id"]
+        if type(value) is not str:
+            raise PermissionError("unresolved evidence")
+        reference = value if by_handle else finding_handle(org, incident, value)
         row = self._db.execute("""
-            SELECT document,required_scope FROM findings WHERE org=? AND incident=? AND id=?
-        """, (self._request["org_id"], self._request["incident_id"], finding_id)).fetchone()
+            SELECT id,document,required_scope FROM findings WHERE org=? AND incident=? AND handle=?
+        """, (org, incident, reference)).fetchone()
         if row is None or row["required_scope"] is None:
             raise PermissionError("unresolved evidence")
         required = json.loads(row["required_scope"])
@@ -388,6 +470,8 @@ class Reader:
             raise PermissionError("unresolved evidence")
         finding = json.loads(row["document"])
         evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/finding"}).validate(finding)
+        if finding["finding_id"] != row["id"] or finding_handle(org, incident, row["id"]) != reference:
+            raise PermissionError("unresolved evidence")
         for citation in finding["citations"]:
             if self._citation(citation["record_id"]) != citation:
                 raise PermissionError("unresolved evidence")

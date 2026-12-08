@@ -27,8 +27,9 @@ retained an original EVTX file.
 `schema_version`, `source_index`, native `event_id`, `family`, `code`, UTC
 `timestamp` (microseconds) and nullable `duration_seconds`. Its external schema
 reference is the local EVIDENCE-v1 schema. Unknown event types, missing IDs,
-locator disagreement and naive clocks do not become observations. A registered
-collector with a known locator still retains the raw delivery on decode failure.
+locator disagreement and naive clocks do not become observations. For CloudTrail
+and Zeek, the native ID is in the bytes; the partition comes from the registered
+collector. OpenSearch supplies both the concrete index and native ID in the hit.
 Hostnames, users, IPs, command lines and arbitrary log text stay in the raw
 layer. This version omits optional entity tokens; it needs no identity vault.
 
@@ -58,17 +59,22 @@ host capability; it is never constructed from tool arguments. The caller
 supplies a current-grant lookup from its authority service: a request
 dictionary, even one naming an analyst, cannot authorize itself.
 
-- A raw delivery commits before decoding. A normalized record and its first
-  summary commit together. An exact retry preserves the handles and original
+- Before a delivery can claim a locator, the adapter checks its embedded
+  identity. A mismatch, ambiguous JSON or unreadable identity goes to
+  collector-only quarantine with the exact bytes, claimed locator, writer,
+  receipt time, digest and reason. It has no citable handle and cannot
+  preempt a correct delivery. If identity agrees but event decoding fails,
+  the verified raw capture remains inspectable. A normalized record and its
+  first summary commit together. An exact retry preserves the handles and original
   custody entries. For OpenSearch, the first hit remains the byte-for-byte
   capture: a change in top-level search decorations such as `_score`, `sort`
   or `highlight` does not create another record. `_source`, `_index`, `_id`
-  and document/version metadata must still match. A conflict never overwrites
-  the capture. CloudTrail and Zeek retries require the same bytes.
+  and document/version metadata must still match. Conflicting bytes are
+  quarantined separately. CloudTrail and Zeek retries require the same bytes.
   `append_summary` appends a separately identified derived claim.
 - Custody retains the layer, parent handle, producer, UTC receipt time, native
   locator and SHA-256 of the exact bytes. A scoped `Reader` can inspect live
-  custody, including a raw-only failed delivery. Only
+  custody, including a locator-verified raw-only delivery. Only
   `Store.inspect_raw` on the restricted human channel accepts a purpose-bound
   `evidence.inspect_raw` grant; it records the inspection decision before release.
   File administrators remain inside the trust boundary; these hashes are not an
@@ -78,15 +84,19 @@ dictionary, even one naming an analyst, cannot authorize itself.
   and labels the narrative with the **full authority-issued writer scope**:
   it cannot determine which inputs contributed to free text. An omitted
   citation or narrowed request cannot lower that label. A reader needs every
-  labeled index and must still resolve every citation. Read grants and append
-  grants can both be limited to A for a genuinely A-only writer.
+  labeled index and must still resolve every citation. `Store.save_finding`
+  returns an opaque reference. Pass that reference to the recipient, who
+  calls `reader.resolve_finding(reference)` under its current grant. The
+  narrative and protected native citations stay in the restricted channel.
+  `reader.finding(local_id)` enforces the same checks for local lookups.
 - The hunter entry point is `ReadTools.search(Search(start, end, code, limit))`.
   It has no SQL, URL, free-text predicate, shell or writer parameter. The
   host binds hunt, episode, seed, budget and scope. Index and time filters are
   applied before limiting. Results are newest first with record ID as the
   tie-breaker. Each `Result` carries `status`, observations and a truncation
   flag. These are available to the host on `Result`; the closed EVIDENCE-v1
-  `model_message()` carries only handles and codes.
+  `model_message()` carries only handles and codes. It raises on any non-`ok`
+  status; only a successful empty search can produce an empty model message.
 
 | Tool status | Meaning |
 | --- | --- |
@@ -96,13 +106,14 @@ dictionary, even one naming an analyst, cannot authorize itself.
 | `budget_exhausted` | Hunt used its configured allowance (maximum 50 calls). |
 | `timeout` / `backend_unavailable` | Authority/storage timed out or the store/audit could not complete. |
 | `integrity_error` | A selected record failed verification. |
+| `dispatch_closed` | This worker has finished or the hunt is sealed or legacy. No call was dispatched. |
 
 Only `ok` can carry observations. A reservation and audit entry commit before
-lookup; invalid and denied attempts use the same budget. A crash leaves an
-`interrupted` reservation rather than a free retry. Restarting or opening a
-second worker cannot replenish the budget. Use a SQLite connection per
-worker. The restricted audit binds each attempt to its hunt, time, selected
-strategy, validated query, decision and released handles.
+lookup; invalid and denied attempts use the same budget. An unfinished lookup
+leaves an `interrupted` reservation. Restarting or opening a second worker
+cannot replenish the budget. Use one SQLite connection and `ReadTools`
+instance per worker. The restricted audit records the hunt, worker, time,
+strategy, submitted query, decision and released handles.
 
 At hunt creation SQLite stores an ingestion checkpoint with the hunt binding.
 Searches, pinned-handle resolution, custody and evaluator records from
@@ -113,14 +124,16 @@ export. Grants are still checked at read time. To give two strategies the
 same starting evidence, call `reader.snapshot()` **once before either hunt**
 and pass that view to both. Use a new hunt for later arrivals.
 
-Opening a pre-checkpoint database assigns sequence numbers to existing records
-without changing their bytes or handles. The original grant and cutoff cannot
-be reconstructed from a citation list or a receipt timestamp: pre-upgrade
-findings without a scope label stay restricted, and pre-upgrade hunts cannot
-be resumed or exported as if they had a checkpoint. Migration preserves old
-normalizations; it does not certify older CloudTrail classifications. For the
-pilot, ingest the approved records with the current registration into a fresh
-store. Previously frozen bundles retain their original evidence.
+**Migration (SQLite `user_version=2`).** Existing completed lineages keep
+their bytes, sequence order and handles. Old raw-only rows lack an attested
+identity check: their bytes and original receipts move to quarantine and
+their old handles are retired. Correct redelivery gets a fresh handle and a
+sequence above the retired one. Labeled findings gain references; older
+unlabeled narratives stay restricted. A hunt with a checkpoint but no worker
+receipts can be inspected, but cannot be resumed for dispatch or scored. A
+hunt without a checkpoint cannot be reopened. Migration does not reclassify
+old events. Use a fresh store for the approved pilot; previously frozen
+bundles retain their original evidence.
 
 **Latency and availability.** Indexed local lookups avoid a remote call per
 cue, but the collector can lag. An empty result is not proof the source was
@@ -136,21 +149,35 @@ not live Wazuh/OpenSearch/Zeek service measurements.
 Depend on [`Retriever.retrieve(Search) -> Result`](retrieval.py) in a hunter.
 The host selects `retriever("active-query-first", tools)` for an event-time
 pivot, or `retriever("fixed-rag", tools, fixed_ids)` for fixed pre-rollout
-evidence. `pin_context(tools.evidence, selection)` prepares that bounded list without
-looking at a cue or its answer. Each delivery revalidates the pinned handles
-and their parents against current permissions, even when the requested limit
-is smaller. Neither backend forwards input text or stored narratives.
+evidence. `pin_context(tools.evidence, selection)` prepares that bounded list
+without looking at a cue or its answer. Register it before the hunt's first
+call. The store saves the ordered handles once, including an empty list.
+On resume, `retriever("fixed-rag", tools)` reuses them; proposing different
+handles or order fails. Each delivery revalidates the entire list, even
+when the requested limit is smaller. E123 also uses `time-window-only`:
+it takes the same cue, window, ordering and result limit as active search,
+but does not filter by the observation code. All modes audit the submitted cue.
 
 Use `freeze_evidence(tools.evidence, incident_id)` and
 `freeze_retrieval(tools, episode_id, seed)` with PR #40. An unpinned reader
 cannot be used to export historical evidence. The evaluator gets stable event keys and
 record handles; only the restricted store retains native locators. The trace
 includes the validated query text and the IDs actually released, in call
-order. Ordinary tool calls are audited separately from retrieval calls.
-If any attempt contained invalid arguments that had to be redacted, the
-restricted audit retains `<invalid>`. Export raises `UnverifiedTraceError`:
-the pinned evaluator cannot represent a partially verified trace. Record the
-run as unverified; substituting an empty trace would give a false clean check.
+order. Use `tools.audit(episode_id, seed)` for live diagnostics. For a
+handoff, finish dispatching: **each worker calls `tools.finish_worker()`**
+before closing its connection. Workers number attempts before reservation.
+`freeze_retrieval` finishes its own worker, verifies that every attempt from
+one through each worker's final count has a durable completed entry, then seals the
+hunt. Sealed hunts support repeat export but no further dispatch. Ordinary
+searches count in reconciliation; only retrieval strategies enter the
+evaluator's retrieval count.
+
+A lost reservation, unfinished call or worker, wrong episode/seed, or
+redacted argument (`<invalid>`) raises `UnverifiedTraceError`. A new
+verified zero-call run exports an empty trace. An abandoned worker has
+no trustworthy final count, even if the rows look complete: record the
+run as unverified. A clean worker restart calls `finish_worker()` before
+closing and binds the replacement worker to the same hunt.
 See the [registered ablation](../experiments/E023-telemetry-transfer/README.md)
 and [transfer table and go/no-go report](../results/E023-telemetry-transfer.md)
 for the measured mode decision. The [E123 pilot protocol](../experiments/E123-real-telemetry-transfer/README.md)

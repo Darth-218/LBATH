@@ -169,24 +169,31 @@ def _cloudtrail(record: dict, management_only: bool) -> tuple[str, str, datetime
     return "cloudtrail", code, parse_time(record["eventTime"])
 
 
-def normalize(source: Source, native_id: str, raw: bytes) -> Normalized:
-    """The native locator is supplied independently by the registered collector."""
-    if not ID.is_valid(native_id) or not isinstance(raw, bytes):
-        raise ValueError("collector must supply a native event ID and exact bytes")
+def bound_document(source: Source, native_id: str, raw: bytes) -> dict:
+    """Establish the source identity before bytes may enter an inspectable partition."""
     try:
         doc = json.loads(raw, object_pairs_hook=_unique_fields)
+        if source.adapter == "opensearch":
+            matches = (doc["_index"], doc["_id"]) == (source.index, native_id)
+        elif source.adapter == "cloudtrail":
+            matches = doc["eventID"] == native_id
+        else:
+            matches = doc["uid"] == native_id and doc.get("_path", "conn") == "conn"
+    except (KeyError, TypeError, ValueError, RecursionError) as error:
+        raise ValueError("unverified collector locator") from error
+    if not matches:
+        raise ValueError("collector locator mismatch")
+    return doc
+
+
+def normalize_bound(source: Source, native_id: str, doc: dict) -> Normalized:
+    try:
         duration = None
         if source.adapter == "opensearch":
-            if (doc["_index"], doc["_id"]) != (source.index, native_id):
-                raise ValueError("OpenSearch hit disagrees with its collector locator")
             family, code, at = _wazuh(doc["_source"])
         elif source.adapter == "cloudtrail":
-            if doc["eventID"] != native_id:
-                raise ValueError("CloudTrail locator mismatch")
             family, code, at = _cloudtrail(doc, source.management_only)
         else:
-            if doc["uid"] != native_id or doc.get("_path", "conn") != "conn":
-                raise ValueError("Zeek conn locator mismatch")
             if type(doc["ts"]) not in (int, float) or not isinstance(doc["proto"], str) or not doc["proto"]:
                 raise ValueError("invalid Zeek connection")
             at = datetime.fromtimestamp(doc["ts"], UTC)
@@ -198,6 +205,12 @@ def normalize(source: Source, native_id: str, raw: bytes) -> Normalized:
         return Normalized(source.index, native_id, family, code, utc_text(at), duration)
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError, OSError) as error:
         raise ValueError("unsupported or malformed telemetry; raw retained by collector") from error
+
+
+def normalize(source: Source, native_id: str, raw: bytes) -> Normalized:
+    if not ID.is_valid(native_id) or not isinstance(raw, bytes):
+        raise ValueError("collector must supply a native event ID and exact bytes")
+    return normalize_bound(source, native_id, bound_document(source, native_id, raw))
 
 
 def event_window(anchor: datetime, duration_seconds: float | None, expansions: int = 0):

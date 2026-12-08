@@ -22,7 +22,10 @@ Nesting an event's three records binds each child to its parent. A retry may
 reuse a handle only for the same partition, locator, layer, parent and bytes.
 Append revisions with new handles and preserve prior lineages. A second raw
 payload at the same locator is a conflict to investigate, never an overwrite.
-Retain the raw event even if processing fails; only completed lineages appear
+Retain the raw delivery even if processing fails. When its embedded identity
+contradicts the collector's locator or cannot be checked, keep the bytes and
+receipt in collector-only quarantine. The claimed source must not gain raw
+inspection rights or reserve the locator. Only completed lineages appear
 in this snapshot. Only the registered collector may attest to the raw event
 and the approved adapter to its normalization. Record producer, time and
 derivation in the store's custody log. A digest alone does not identify who
@@ -37,6 +40,12 @@ the authorized incident, verify its digest and parents, and compare **both**
 locator fields with stored metadata. Reject the whole finding on a missing,
 ambiguous, corrupt or out-of-scope citation. A valid citation establishes what
 was observed; it does not establish that an interpretation is correct.
+
+Hand off a **finding reference**, not a copy of its text and citations.
+The receiving store reader resolves the reference under its own current
+grant, checks the narrative's full stored scope and verifies every citation.
+The restricted v1 snapshot has no portable permission label; a downstream
+reader cannot infer one from the indices still visible in the citations.
 
 ### Freezing evidence for the evaluator
 
