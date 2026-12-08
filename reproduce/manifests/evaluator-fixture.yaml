@@ -18,5 +18,5 @@ environment:
     version: 6.0.3
 command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
 code:
-  commit: 1f66db36f2336e466bf9b322f945f1f82766e237
-  dirty: true
+  commit: 08432024106daecd44deb94caf72625e73e82075
+  dirty: false
