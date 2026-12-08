@@ -23,7 +23,7 @@ where each one is pinned:
 
 | Artifact | Where it lives | Recorded as |
 | --- | --- | --- |
-| Code | the repository, at a commit | the commit the manifest was recorded on |
+| Code | the repository, at a commit | `code.commit`, from `git rev-parse HEAD`, plus `code.dirty` |
 | Prompts and configs | the hunter's config, hashed by the harness | `hunter.config_sha256` in the run bundle |
 | Seeds | the run bundle | `rollouts.seeds` and `rollouts.bootstrap_seed` |
 | Traces | the run bundle | `episodes[].rollouts[].retrieval.trace` |
@@ -48,18 +48,24 @@ On Windows, prefix with `PYTHONIOENCODING=utf-8` if your console is not UTF-8.
 Expected output:
 
 ```
+ok    command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
 ok    bundle: present at evaluation/tests/fixtures/mini_bundle.json
 ok    bundle hash: matches manifest
 ok    ground truth: present at evaluation/tests/fixtures/gt
 ok    ground-truth digest: matches manifest
 ok    experiment id: bundle says E900-evaluator-fixture
+ok    code commit: HEAD <commit>
 ok    evaluator version: 0.1.0 (recorded 0.1.0)
+ok    python version: 3.x.y (recorded 3.x.y)
 ok    scorecard hash: 1b11fb5a...
 PASS  reproduced 1b11fb5a...
 ```
 
 `verify.py` exits non-zero on any mismatch, so it can gate a release without
-anyone reading its output.
+anyone reading its output. A manifest can only name paths inside the
+repository: absolute paths and `..` segments are rejected by the schema *and*
+by the loader that resolves them, so a manifest cannot read a reviewer's disk
+and cannot point outside the checkout it claims to describe.
 
 > **Limitation.** Hidden ground truth is deliberately not committed
 > (`evaluation/hidden/README.md`). A real run can therefore only be reproduced
@@ -94,6 +100,27 @@ python reproduce/verify.py reproduce/manifests/<experiment-id>.yaml --record
 `--record` refuses to overwrite an existing manifest without `--force`. An
 accepted run is immutable: rerunning produces a *new* manifest, not an edited
 one. Manifests are generated output — do not hand-edit the hashes.
+
+Recording pins four things a reviewer can check:
+
+- `code.commit` from `git rev-parse HEAD`, and `code.dirty` from the working
+tree. It refuses to record at all when git cannot name a commit.
+- `environment.python` (major.minor.micro) and the evaluator version.
+- `command`, generated as `python reproduce/verify.py <this manifest>`.
+- the two input hashes and the expected scorecard hash.
+
+Verification reads those back rather than trusting them. The recorded `command`
+must name the manifest being verified, and the interpreter and evaluator must
+match: a different major.minor, or a different evaluator version, is fatal
+because both can change scoring. A patch-level Python difference only warns. A
+later commit is acceptable only while `evaluation/` is unchanged since the
+recorded one, which is why a manifest still verifies after a docs-only commit;
+the evaluator tree is what scoring depends on.
+
+Re-recording a manifest after its own commit lands therefore takes two steps:
+record at the new `HEAD`, then commit the recorded file. The commit recorded in
+the manifest is then the parent of the commit that contains it, which is why the
+`evaluation/`-unchanged rule exists.
 
 The manifest format is versioned (`manifest_version: 1`); changing what a field
 means requires a version bump, not a quiet edit.
@@ -136,8 +163,9 @@ python reproduce/leakage_audit.py \
 
 | Check | What it proves |
 | --- | --- |
-| `published-gt` | no ground-truth file is tracked by git, anywhere — it asks git rather than trusting `.gitignore` |
+| `published-gt` | no ground-truth file is tracked by git, anywhere — it lists every tracked file and reports one inside the GT directory, one byte-identical to a GT file, or one that parses as the same episode |
 | `label-pairing` | no published line names a ground-truth tactic next to an event or step id from that same step |
+| `scan-coverage` | every candidate publication file was actually read; one larger than `--max-bytes` fails the gate instead of being skipped |
 
 The distinction that matters: **identifiers are not the secret, labels are.**
 The hunter legitimately sees event ids in the telemetry; what must never be
@@ -146,8 +174,18 @@ ground-truth file itself. That is why the audit flags a line that combines both
 and leaves a tactic name on its own alone.
 
 This needs hidden ground truth, so it runs locally as a pre-publication gate and
-not in CI. `--allow-tracked` acknowledges the synthetic test fixture only; it
-must never be used for real ground truth.
+not in CI. `--allow-tracked` accepts only paths under
+`evaluation/tests/fixtures/` — the synthetic fixture — and rejects anything else
+outright, so it cannot be used to wave real ground truth through.
+
+The gate **fails closed**. If git is unavailable or the directory is not a
+checkout, `published-gt` fails: "cannot tell" is not "safe". A source tarball
+without history can pass `--allow-unverifiable-git`, which is an explicit,
+visible override rather than a silent skip.
+
+Scanned suffixes cover the surfaces a result is actually published on: Markdown
+and reStructuredText, YAML/JSON/JSONL, CSV and TSV (issue #12 asks for CSV
+results), LaTeX, HTML and prompt files. `--max-bytes` raises the per-file limit.
 
 When scanning a directory the audit skips `tests/`, because test code contains
 synthetic leak samples on purpose. A file named explicitly is always scanned.
@@ -155,7 +193,8 @@ synthetic leak samples on purpose. A file named explicitly is always scanned.
 ## Status and what is still missing
 
 Delivered here: the manifest format, the verifier, the two publication gates,
-and a committed manifest proving the loop works on the synthetic fixture.
+and a committed manifest proving the loop works on the synthetic fixture. The
+suite is 27 tests (`python -m unittest discover -s reproduce -t reproduce`).
 
 Still outstanding, and the reason this issue is `Refs #14` rather than `Closes`:
 
