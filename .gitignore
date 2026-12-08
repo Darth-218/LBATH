@@ -1,1 +1,12 @@
 research/scripts/__pycache__
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Hidden evaluation ground truth: never committed, never in a bundle.
+evaluation/hidden/*
+!evaluation/hidden/README.md
+
+# Generated hidden ground truth: never committed, wherever a materializer wrote it.
+hidden/

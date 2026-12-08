@@ -1,0 +1,108 @@
+{
+  "scenario_version": 1,
+  "scenario_id": "S-07-windows-link-to-linux-private-key",
+  "title": "Cross-platform: Windows link to Linux SSH pivot and private key read",
+  "split": "holdout",
+  "suites": ["open-ended", "alert-seeded"],
+  "tenant": { "id": "TEN-202", "timezone": "UTC" },
+  "time_window": {
+    "start": "2026-08-24T18:00:00Z",
+    "end": "2026-08-24T22:00:00Z"
+  },
+  "platforms": ["windows", "linux"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Initial Access",
+      "technique": { "id": "T1566.002", "name": "Spearphishing Link" },
+      "event_ids": ["m1"],
+      "context_event_ids": ["c1"],
+      "platform": "windows"
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Lateral Movement",
+      "technique": { "id": "T1021.004", "name": "SSH" },
+      "event_ids": ["m2"],
+      "context_event_ids": [],
+      "platform": "linux"
+    },
+    {
+      "step_id": "s3",
+      "tactic": "Credential Access",
+      "technique": { "id": "T1552.004", "name": "Private Keys" },
+      "event_ids": ["m3"],
+      "context_event_ids": [],
+      "platform": "linux"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "c1",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "ws-11",
+      "timestamp": "2026-08-24T18:16:00Z",
+      "summary": "Messaging client received an external message containing a link to a document portal",
+      "role": "context"
+    },
+    {
+      "event_id": "m1",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "ws-11",
+      "timestamp": "2026-08-24T18:20:00Z",
+      "summary": "Browser process launched a scripting host from the link the message delivered",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "jump-01",
+      "timestamp": "2026-08-24T19:05:00Z",
+      "summary": "Secure shell session opened from the workstation subnet to an application host",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m3",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-12",
+      "timestamp": "2026-08-24T19:22:00Z",
+      "summary": "Private key file read by a process that is not the deployment user",
+      "role": "malicious"
+    },
+    {
+      "event_id": "b1",
+      "platform": "windows",
+      "source": "windows-event-log",
+      "host": "ws-13",
+      "timestamp": "2026-08-24T20:00:00Z",
+      "summary": "Windows update installed on an unrelated workstation in the same tenant",
+      "role": "benign"
+    },
+    {
+      "event_id": "b2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "log-02",
+      "timestamp": "2026-08-24T21:00:00Z",
+      "summary": "Log shipping agent uploaded its buffered entries to the collection endpoint",
+      "role": "benign"
+    }
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "authored_by": "OmarHesham2356 (Dofda3)",
+    "authored_at": "2026-12-05",
+    "method": "Authored from the MITRE ATT&CK technique descriptions; no real telemetry, host, account, or credential was used or derived.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1566/002/",
+      "https://attack.mitre.org/techniques/T1021/004/",
+      "https://attack.mitre.org/techniques/T1552/004/"
+    ],
+    "license": "CC-BY-4.0",
+    "contains_real_telemetry": false
+  }
+}

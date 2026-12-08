@@ -1,0 +1,18 @@
+{
+  "episode_id": "e-01",
+  "malicious_event_ids": ["m1", "m2"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Initial Access",
+      "event_ids": ["m1"],
+      "context_event_ids": ["ctx1"]
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Credential Access",
+      "event_ids": ["m2"],
+      "context_event_ids": []
+    }
+  ]
+}
