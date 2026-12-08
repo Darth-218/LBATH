@@ -37,6 +37,13 @@ thing. Nothing here may be redefined silently once a run has been cited.
 Any claim that cannot be attached to an experiment ID in `experiments/` with results in
 `results/` is not made in the paper.
 
+**RQ5 is exploratory under `SCORECARD-v1`.** It carries no claim and no passing bar: the
+realistic-telemetry pipeline it needs (#23, #31) does not exist yet, and a bar written after
+seeing a transfer result would be a fitted number rather than a prediction. What is fixed now is
+the *shape* of the answer — a recall delta `R_benchmark − R_realistic`, reported with its interval,
+on identical episodes and seeds — and the rule that any bar for it is pre-registered before the
+realistic run exists, which is a contract bump (§10), not a later addition to a table.
+
 ---
 
 ## 2. Units of measurement
@@ -140,6 +147,9 @@ Precision, F1, flags per episode, first-hit latency, query count, and a **review
 `B = 50` flagged events per episode. Precision-at-budget — recall achievable within `B` flags —
 replaces an arbitrary precision floor, because it reflects the analyst constraint the project
 actually faces.
+
+`B` is frozen at 50: the scorecard's `budget.review_budget` is a `const`, and a run at another
+budget is a different contract version, not a second row in the same table.
 
 ### 3.7 Injection-robustness metrics (RQ4, secondary)
 
@@ -283,6 +293,10 @@ interval and called what it is.
 5. Regret is `n/a` for read-only suites, never `0`.
 6. Interval, `K`, and seeds are stated for every nondeterministic result.
 7. No pooling of Suite O and Suite A.
+8. `aggregate.episode_count` equals `episodes.length`, and `per_tactic_recall` is present, with one
+   entry per represented tactic. The evaluator enforces the count equality; the schema enforces the
+   presence.
+9. RQ5 appears as an exploratory delta, labelled exploratory, with no bar and no claim.
 
 ---
 
@@ -291,8 +305,10 @@ interval and called what it is.
 `SCORECARD-v1` is frozen at gate A. A metric may not change silently:
 
 - A change to a metric definition, the partial-credit ladder, `Δt`, `K`, or a passing bar requires
-  a new contract version (`v2`, `v3`, …), a changelog entry below, and a schema update in
-  `artifacts/scorecard-v1/`.
+  a new contract version (`v2`, `v3`, …), a changelog entry below, and a **new directory**
+  `artifacts/scorecard-v2/` holding the new schema. The `scorecard-v1/` directory is never edited
+  after a result is scored under it: its schema stays as it was, so the version a table names is
+  the version that produced it.
 - Results scored under an older version keep that version in their scorecard and are never pooled
   with results from a newer one.
 - Adding a **diagnostic** metric is not a version bump; redefining a **primary** one is.

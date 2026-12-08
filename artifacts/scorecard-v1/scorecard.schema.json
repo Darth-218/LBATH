@@ -114,9 +114,8 @@
       "properties": {
         "max_tool_calls": { "type": "integer", "minimum": 1 },
         "review_budget": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "Maximum flagged events per episode credited when precision-at-budget is reported."
+          "const": 50,
+          "description": "Maximum flagged events per episode credited by precision-at-budget. SCORECARD-v1 fixes the analyst budget at B = 50 (paper/method.md section 3.6); a run at another budget is a different contract version, not another row in the same table."
         }
       }
     },
@@ -128,9 +127,13 @@
     "aggregate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["episode_count", "macro", "score", "passed"],
+      "required": ["episode_count", "macro", "per_tactic_recall", "score", "passed"],
       "properties": {
-        "episode_count": { "type": "integer", "minimum": 1 },
+        "episode_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Must equal episodes.length; the evaluator enforces it because JSON Schema cannot count an array."
+        },
         "macro": {
           "type": "object",
           "additionalProperties": false,
@@ -156,6 +159,8 @@
         },
         "per_tactic_recall": {
           "type": "array",
+          "minItems": 1,
+          "description": "Required: attack-step coverage is always reported, and paper/method.md section 3.2 requires its per-tactic breakdown beside it. One entry per represented tactic.",
           "items": { "$ref": "#/$defs/tactic" }
         },
         "score": {
@@ -211,6 +216,35 @@
                 "per_rollout_metrics": {
                   "items": {
                     "properties": { "regret": { "type": "null" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["actions_scored"],
+        "properties": { "actions_scored": { "const": true } }
+      },
+      "then": {
+        "properties": {
+          "aggregate": {
+            "properties": {
+              "macro": {
+                "properties": { "regret": { "$ref": "#/$defs/interval" } }
+              }
+            }
+          },
+          "episodes": {
+            "items": {
+              "properties": {
+                "per_rollout_metrics": {
+                  "items": {
+                    "required": ["regret"],
+                    "properties": { "regret": { "type": "number" } }
                   }
                 }
               }

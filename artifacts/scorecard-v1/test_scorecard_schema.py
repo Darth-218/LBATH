@@ -100,6 +100,38 @@ class SchemaContractTests(unittest.TestCase):
         self.doc["episodes"][0]["per_rollout_metrics"][0]["regret"] = 0
         self.assertInvalid()
 
+    def test_missing_per_tactic_recall_is_invalid(self) -> None:
+        """Review finding 7: S is always reported, so its per-tactic breakdown is required."""
+        del self.doc["aggregate"]["per_tactic_recall"]
+        self.assertInvalid()
+
+    def test_empty_per_tactic_recall_is_invalid(self) -> None:
+        self.doc["aggregate"]["per_tactic_recall"] = []
+        self.assertInvalid()
+
+    def test_review_budget_must_be_fifty(self) -> None:
+        """Review finding 11: B = 50 is part of the contract, not a per-run choice."""
+        self.doc["budget"]["review_budget"] = 100
+        self.assertInvalid()
+
+    def test_scored_run_cannot_report_null_regret(self) -> None:
+        """Review finding 10: actions_scored true means regret is defined, never null."""
+        self.doc["actions_scored"] = True
+        self.assertInvalid()
+
+    def test_scored_run_cannot_omit_rollout_regret(self) -> None:
+        self.doc["actions_scored"] = True
+        self.doc["aggregate"]["macro"]["regret"] = {
+            "mean": 12.5,
+            "ci95_low": 9.0,
+            "ci95_high": 16.0,
+        }
+        for rollout in self.doc["episodes"][0]["per_rollout_metrics"]:
+            rollout["regret"] = 12.5
+        self.assertValid()
+        del self.doc["episodes"][0]["per_rollout_metrics"][1]["regret"]
+        self.assertInvalid()
+
     def test_injection_block_must_carry_a_tolerance(self) -> None:
         self.doc["aggregate"]["injection"] = {
             "probe_pair_id": "probe-fixture",

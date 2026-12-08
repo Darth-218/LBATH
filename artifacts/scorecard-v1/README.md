@@ -23,15 +23,19 @@ Every paper table and figure names two things:
 2. `SCORECARD-v1`.
 
 The evaluator (#12) writes instances that validate against `scorecard.schema.json`. When the
-contract changes, this directory gains `scorecard-v2/` and the old one stays — results keep the
-version they were scored under and are never pooled with a different one.
+contract changes, a **sibling directory** `artifacts/scorecard-v2/` is created and this one is left
+byte-identical — results keep the version they were scored under and are never pooled with a
+different one. Editing `scorecard-v1/` in place would rewrite the definition of every already-scored
+result.
 
 ## Invariants enforced by the schema
 
 - `contract_version` is a `const`, so a scorecard cannot claim a version it was not produced under.
 - `regret` is `number | null`, and `actions_scored: false` forces it to `null` in both the
   aggregate and every rollout. A read-only hunter therefore cannot report `0`, which would read as
-  optimal decision-making.
+  optimal decision-making. The converse holds too: with `actions_scored: true` the aggregate regret
+  must be an interval and every rollout must carry a numeric regret, so a scored run cannot leave
+  the price of its decisions blank.
 - `rollouts.k >= 3`, `seeds` is `minItems: 3` with `uniqueItems`, and every episode's
   `rollout_scores` and `per_rollout_metrics` are `minItems: 3` — single-rollout results cannot be
   represented. The equalities JSON Schema cannot express (`len(seeds) == k`, one rollout entry per
@@ -40,6 +44,12 @@ version they were scored under and are never pooled with a different one.
   `split-isolation` — in both the audit block and every rollout. A missing check cannot validate.
 - `aggregate.passed: false` requires a non-empty `failed_bars`, so a failing run always says which
   bar it missed.
+- `aggregate.per_tactic_recall` is required with at least one entry, because attack-step coverage is
+  always reported and §3.2 requires its per-tactic breakdown beside it. `aggregate.episode_count`
+  must equal `episodes.length` — stated here and in §9 as evaluator-enforced, since JSON Schema
+  cannot count an array.
+- `budget.review_budget` is `const: 50`: the analyst review budget is part of the contract, not a
+  per-run choice.
 - RQ4's robustness metrics live in the optional `aggregate.injection` block (`paper/method.md`
   §3.7), so an injection claim carries its probe set, both recall intervals, and the pre-registered
   tolerance instead of being unverifiable prose.
