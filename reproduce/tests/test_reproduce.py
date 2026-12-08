@@ -197,9 +197,21 @@ class CodePinningTest(unittest.TestCase):
             text=True,
             check=True,
         ).stdout.strip()
-
         self.assertEqual(verify.git_commit(), head)
-        self.assertEqual(verify.load_manifest(FIXTURE_MANIFEST)["code"]["commit"], head)
+
+        # A manifest cannot contain its own commit, so the recorded commit is the
+        # parent of the commit that carries it. That is only acceptable while the
+        # evaluator tree is unchanged, which is exactly what verify.py checks.
+        recorded = verify.load_manifest(FIXTURE_MANIFEST)["code"]["commit"]
+        self.assertRegex(recorded, r"^[0-9a-f]{40}$")
+        self.assertTrue(
+            verify.git_succeeds(["merge-base", "--is-ancestor", recorded, head]),
+            f"recorded commit {recorded} is not an ancestor of HEAD",
+        )
+        self.assertTrue(
+            verify.git_succeeds(["diff", "--quiet", recorded, head, "--", "evaluation"]),
+            "evaluation/ changed since the recorded commit; re-record the manifest",
+        )
 
     def test_fails_when_the_code_commit_differs(self) -> None:
         with tempfile.TemporaryDirectory() as root:
