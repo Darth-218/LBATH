@@ -7,11 +7,11 @@ hidden ground-truth file.
 
 **Status.** 8 scenarios (5 `dev`, 3 `holdout`) exist, the manifest and coverage
 report are generated and checked, a `dev` scenario scores end-to-end through the
-SCORECARD-v1 evaluator, and `bash scripts/check.sh corpus` (also part of `all`)
-runs `corpus/build.py --check` plus the suite. A GitHub Actions job for this is
-prepared but not yet committed: adding a workflow file needs a token with the
-`workflow` scope. Not here: real telemetry, hunter runs, experiment registry
-(#28), and split/seed freezing (#29).
+SCORECARD-v1 evaluator, and `.github/workflows/corpus.yml` runs
+`corpus/build.py --check` plus the corpus and evaluator suites on every change to
+`corpus/**` or `evaluation/**` (the same gate locally: `bash scripts/check.sh
+corpus`, which `all` includes). Not here: real telemetry, hunter runs, experiment
+registry (#28), and split/seed freezing (#29).
 
 **Access model.** The hunter receives `seed.json` and nothing else: no
 repository access, no network access to this repository. That is why the seed
