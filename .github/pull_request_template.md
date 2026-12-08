@@ -6,6 +6,14 @@
 
 <!-- Bullet list of reviewer-relevant changes. -->
 
+## Review focus
+
+<!-- Where should reviewers spend attention? Call out risky, generated, or contract-sensitive files. -->
+
+## Dependencies and merge order
+
+<!-- Base branch, stacked PRs, prerequisite issues, or "None". -->
+
 ## Validation
 
 - [ ] `git diff --check`

@@ -18,6 +18,8 @@ through a pull request; nobody commits directly to `main`, even locally.
 ## Pull requests
 
 - Open a PR against `main` with a short title and a body explaining why.
+- Reviewers follow [`REVIEWING.md`](REVIEWING.md) for severity, verdicts, and the
+  review-body template.
 - Required local checks before pushing:
   - `nix-shell --run "python research/scripts/validate.py && python research/scripts/render.py && python research/scripts/render.py --check"` for research changes
   - any relevant tests for code changes

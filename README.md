@@ -17,3 +17,4 @@
 
 - [Branching policy](BRANCHING.md)
 - [Agent workflow](AGENTS.md)
+- [Pull request review guide](REVIEWING.md)

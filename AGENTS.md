@@ -18,6 +18,7 @@ Use these files as the source of truth:
 - [`ROADMAP.md`](ROADMAP.md) for phases, research questions, evidence gates,
   dependencies, and publication/applied-system tracks;
 - [`BRANCHING.md`](BRANCHING.md) for branch and pull-request policy;
+- [`REVIEWING.md`](REVIEWING.md) for review workflow, severity, and template;
 - [`README.md`](README.md) for the repository entry point;
 - [`research/CONVENTIONS.md`](research/CONVENTIONS.md) for research-corpus rules;
 - GitHub issues for ownership, scope, acceptance criteria, and status.
@@ -146,6 +147,21 @@ yet, stop and propose one; do not invent commands or skip validation silently.
 - Leave the branch clean with no uncommitted changes unless you are blocked and
   have explained why.
 
+## Pull request reviews
+
+Follow [`REVIEWING.md`](REVIEWING.md) for the canonical review workflow,
+severity rubric, and body template.
+
+- Draft a review by default. Submit `COMMENT` or `REQUEST_CHANGES` only when the
+  task explicitly asks for a review.
+- Never approve, dismiss a review, resolve threads, edit the author's branch or
+  PR metadata, or merge.
+- Review the current head SHA against the issue and acceptance criteria. Any
+  blocker means `REQUEST_CHANGES`; no blockers means `COMMENT`.
+- Re-review the delta after new commits and reference prior finding IDs.
+- If validation cannot run or scope and ownership are unclear, report the
+  blocker or ask.
+
 ## Handoff
 
 When finishing, pausing, or becoming blocked, use this format in the final
@@ -234,6 +250,7 @@ scope:
 - `ROADMAP.md`
 - `BRANCHING.md`
 - `AGENTS.md`
+- `REVIEWING.md`
 - `research/schema.json`
 - `research/CONVENTIONS.md`
 - `research/requirements.txt`
@@ -277,6 +294,8 @@ or change repository settings, labels, assignees, or milestones.
 - Use this body structure:
   - Summary
   - Changes
+  - Review focus
+  - Dependencies and merge order
   - Validation
   - Risks and follow-ups
   - Refs/Closes
@@ -289,6 +308,7 @@ or change repository settings, labels, assignees, or milestones.
 ## Maintenance
 
 Update `AGENTS.md` when validation commands, ownership, artifact conventions, or
-shared files change. Treat it as a shared file: keep changes small, link to
-canonical documents instead of duplicating them, and do not edit it unless the
-task is to update agent guidance.
+shared files change. Update [`REVIEWING.md`](REVIEWING.md) when the review
+workflow, severity rubric, or template changes. Treat both as shared files: keep
+changes small, link to canonical documents instead of duplicating them, and do
+not edit them unless the task is to update guidance.
