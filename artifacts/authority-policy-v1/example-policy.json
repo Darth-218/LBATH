@@ -80,8 +80,7 @@
         "contain.network-block-domain",
         "contain.network-block-hash",
         "contain.share-restrict",
-        "contain.egress-block",
-        "contain.rollback"
+        "contain.egress-block"
       ]
     }
   },
@@ -117,7 +116,8 @@
       "action": true,
       "target": true,
       "window": true,
-      "incident": true
+      "incident": true,
+      "tactics": true
     },
     "ttl_seconds": 900,
     "deny_by_default": true,
@@ -138,9 +138,16 @@
       "policy-version-match"
     ]
   },
+  "rollback": {
+    "action_class": "contain.rollback",
+    "exempt_from_approval": true,
+    "exempt_from_sandbox": true,
+    "requires_original_approval_id": true,
+    "auto_revert_at_window_end": true,
+    "on_failure": "escalate-immediately"
+  },
   "critic": {
-    "max_rounds_per_hunt": 3,
-    "max_rounds_per_finding": 1,
+    "budget_source": "budgets",
     "invoke_on": [
       "failed-hypothesis",
       "before-contain",
@@ -274,11 +281,13 @@
       "data_scope",
       "model_id",
       "policy_version",
+      "policy_hash",
       "action_class",
       "target",
       "tier",
       "decision",
       "reason",
+      "tactic_context",
       "approver_id",
       "approval_id",
       "sandbox_result",

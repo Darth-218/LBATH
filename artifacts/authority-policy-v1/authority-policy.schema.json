@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Darth-218/LBATH/artifacts/authority-policy-v1/authority-policy.schema.json",
   "title": "LBATH action authority policy (AUTHORITY-v1)",
-  "description": "Machine-readable half of the action authority contract in paper/authority-policy.md. Defines the read-only, monitor, and contain tiers, the approval and sandbox gate, per-hunt budgets, the critic budget, ATT&CK-stage adaptive windows, and the prohibited-action list. Frozen at evidence gate A (issue #6 / R-01).",
+  "description": "Machine-readable half of the action authority contract in paper/authority-policy.md. Defines the read-only, monitor, and contain tiers, the approval and sandbox gate, per-hunt budgets, the critic budget, ATT&CK-stage adaptive windows, and the prohibited-action list. The v1 values are pinned with const so a relaxed policy cannot validate without a version bump. Frozen at evidence gate A (issue #6 / R-01).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,6 +13,7 @@
     "budgets",
     "approval",
     "sandbox",
+    "rollback",
     "critic",
     "window_policy",
     "attack_stage_windows",
@@ -42,7 +43,8 @@
                 "auto_execute": { "const": true },
                 "approval_required": { "const": false },
                 "sandbox_required": { "const": false },
-                "rollback_required": { "const": false }
+                "rollback_required": { "const": false },
+                "allowed_actions": { "items": { "$ref": "#/$defs/readOnlyAction" } }
               }
             }
           ]
@@ -56,7 +58,8 @@
                 "auto_execute": { "const": true },
                 "approval_required": { "const": false },
                 "sandbox_required": { "const": false },
-                "rollback_required": { "const": true }
+                "rollback_required": { "const": true },
+                "allowed_actions": { "items": { "$ref": "#/$defs/monitorAction" } }
               }
             }
           ]
@@ -70,7 +73,8 @@
                 "auto_execute": { "const": false },
                 "approval_required": { "const": true },
                 "sandbox_required": { "const": true },
-                "rollback_required": { "const": true }
+                "rollback_required": { "const": true },
+                "allowed_actions": { "items": { "$ref": "#/$defs/containAction" } }
               }
             }
           ]
@@ -79,10 +83,25 @@
     },
     "prohibited": {
       "type": "array",
-      "minItems": 8,
+      "minItems": 11,
+      "maxItems": 11,
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 1 },
-      "description": "Actions that are never permitted in v1, even with approval or high confidence."
+      "items": {
+        "enum": [
+          "Unsandboxed autonomous SOAR execution",
+          "Autonomous containment without explicit analyst approval",
+          "Irreversible or destructive actions",
+          "Disabling logging, EDR, audit, or network defenses",
+          "Agent or model self-approval",
+          "Model output or retrieved content as approval",
+          "Standing or blanket approvals",
+          "Out-of-scope or cross-tenant actions",
+          "Arbitrary shell, HTTP, or raw database access",
+          "Editing or deleting audit entries",
+          "Silent policy change without a version bump"
+        ]
+      },
+      "description": "Exactly the eleven v1 prohibitions. Actions that are never permitted in v1, even with approval or high confidence. A removal or relaxation requires AUTHORITY-v2."
     },
     "budgets": {
       "type": "object",
@@ -100,16 +119,19 @@
         "max_active_containments_per_target"
       ],
       "properties": {
-        "max_read_only_tool_calls_per_hunt": { "type": "integer", "minimum": 1 },
-        "max_turns_per_hunt": { "type": "integer", "minimum": 1 },
-        "max_wall_clock_seconds_per_hunt": { "type": "integer", "minimum": 1 },
-        "max_reflection_rounds_per_hunt": { "type": "integer", "minimum": 0, "maximum": 10 },
-        "max_reflection_rounds_per_finding": { "type": "integer", "minimum": 0, "maximum": 5 },
-        "max_reflection_tool_calls_per_round": { "type": "integer", "minimum": 0, "maximum": 50 },
-        "max_reflection_seconds_per_round": { "type": "integer", "minimum": 0, "maximum": 600 },
-        "max_monitor_actions_per_incident": { "type": "integer", "minimum": 0, "maximum": 50 },
-        "max_contain_actions_per_incident": { "type": "integer", "minimum": 0, "maximum": 20 },
-        "max_active_containments_per_target": { "type": "integer", "minimum": 1, "maximum": 1 }
+        "max_read_only_tool_calls_per_hunt": { "const": 50 },
+        "max_turns_per_hunt": { "const": 75 },
+        "max_wall_clock_seconds_per_hunt": { "const": 900 },
+        "max_reflection_rounds_per_hunt": { "const": 3 },
+        "max_reflection_rounds_per_finding": { "const": 1 },
+        "max_reflection_tool_calls_per_round": { "const": 8 },
+        "max_reflection_seconds_per_round": { "const": 60 },
+        "max_monitor_actions_per_incident": { "const": 5 },
+        "max_contain_actions_per_incident": { "const": 3 },
+        "max_active_containments_per_target": {
+          "const": 1,
+          "description": "At most one active containment per target at a time. A later sequential containment on the same target needs a new approval and a stated reason."
+        }
       }
     },
     "approval": {
@@ -136,20 +158,19 @@
         "binding": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["action", "target", "window", "incident"],
+          "required": ["action", "target", "window", "incident", "tactics"],
           "properties": {
             "action": { "const": true },
             "target": { "const": true },
             "window": { "const": true },
-            "incident": { "const": true }
+            "incident": { "const": true },
+            "tactics": { "const": true }
           },
-          "description": "An approval is valid only for the exact action, target, window, and incident it names."
+          "description": "An approval is valid only for the exact action, target, window, and incident it names, plus every tactic context it names."
         },
         "ttl_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600,
-          "description": "Default expiry for a contain approval."
+          "const": 900,
+          "description": "Default expiry for a contain approval (15 minutes). An expired approval is a denial."
         },
         "deny_by_default": { "const": true },
         "agent_may_approve": { "const": false },
@@ -189,20 +210,42 @@
         }
       }
     },
+    "rollback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action_class",
+        "exempt_from_approval",
+        "exempt_from_sandbox",
+        "requires_original_approval_id",
+        "auto_revert_at_window_end",
+        "on_failure"
+      ],
+      "properties": {
+        "action_class": { "const": "contain.rollback" },
+        "exempt_from_approval": { "const": true },
+        "exempt_from_sandbox": { "const": true },
+        "requires_original_approval_id": { "const": true },
+        "auto_revert_at_window_end": { "const": true },
+        "on_failure": { "const": "escalate-immediately" }
+      },
+      "description": "Rollback is not a contain action and does not pass the contain gate. It executes under the original approval id or automatically at window end, needs no second approval or sandbox, and escalates immediately if it fails."
+    },
     "critic": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "max_rounds_per_hunt",
-        "max_rounds_per_finding",
+        "budget_source",
         "invoke_on",
         "returns",
         "on_budget_exhausted",
         "read_only"
       ],
       "properties": {
-        "max_rounds_per_hunt": { "type": "integer", "minimum": 0, "maximum": 10 },
-        "max_rounds_per_finding": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "budget_source": {
+          "const": "budgets",
+          "description": "The reflection budgets are owned by the budgets object; the critic does not duplicate them."
+        },
         "invoke_on": {
           "type": "array",
           "minItems": 1,
@@ -237,7 +280,7 @@
         "time_base": { "const": "event-time" },
         "initial": { "const": "per-tactic-default" },
         "expansion": { "const": "double-on-linked-evidence" },
-        "max_expansions_per_tactic": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "max_expansions_per_tactic": { "const": 4 },
         "contain_window_change_requires_reapproval": { "const": true },
         "monitor_auto_revert_at_window_end": { "const": true },
         "multi_tactic": { "const": "one-approval-naming-all-tactics" }
@@ -248,7 +291,7 @@
       "minItems": 14,
       "maxItems": 14,
       "uniqueItems": true,
-      "description": "One row per ATT&CK Enterprise tactic. Windows are in seconds; default must not exceed max (checked by the validation snippet in the artifact README).",
+      "description": "One row per ATT&CK Enterprise tactic. Windows are in seconds; default must not exceed max (checked by the checked-in validator).",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -307,7 +350,8 @@
         "retain_denials_and_rollbacks": { "const": true },
         "required_fields": {
           "type": "array",
-          "minItems": 21,
+          "minItems": 23,
+          "maxItems": 23,
           "uniqueItems": true,
           "items": {
             "enum": [
@@ -320,11 +364,13 @@
               "data_scope",
               "model_id",
               "policy_version",
+              "policy_hash",
               "action_class",
               "target",
               "tier",
               "decision",
               "reason",
+              "tactic_context",
               "approver_id",
               "approval_id",
               "sandbox_result",
@@ -349,9 +395,78 @@
     }
   },
   "$defs": {
+    "readOnlyAction": {
+      "type": "string",
+      "description": "Read-only action classes. No monitor or contain action may appear in the read-only tier.",
+      "enum": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write"
+      ]
+    },
+    "monitorAction": {
+      "type": "string",
+      "description": "Cumulative monitor tier: read-only actions plus observability-only actions. No contain action may appear here.",
+      "enum": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write",
+        "monitor.log-level",
+        "monitor.retention",
+        "monitor.rule-dry-run",
+        "monitor.watchlist",
+        "monitor.tag",
+        "monitor.priority",
+        "monitor.packet-capture",
+        "monitor.snapshot"
+      ]
+    },
+    "containAction": {
+      "type": "string",
+      "description": "Cumulative contain tier: read-only and monitor actions plus state-changing containment. Rollback is not a tier action; it is the exemption in the rollback object.",
+      "enum": [
+        "telemetry.query",
+        "telemetry.read",
+        "evidence.read",
+        "cti.lookup",
+        "attack.lookup",
+        "finding.emit",
+        "hypothesis.emit",
+        "report.write",
+        "monitor.log-level",
+        "monitor.retention",
+        "monitor.rule-dry-run",
+        "monitor.watchlist",
+        "monitor.tag",
+        "monitor.priority",
+        "monitor.packet-capture",
+        "monitor.snapshot",
+        "contain.host-isolate",
+        "contain.process-kill",
+        "contain.file-quarantine",
+        "contain.user-disable",
+        "contain.session-revoke",
+        "contain.token-revoke",
+        "contain.network-block-ip",
+        "contain.network-block-domain",
+        "contain.network-block-hash",
+        "contain.share-restrict",
+        "contain.egress-block"
+      ]
+    },
     "actionClass": {
       "type": "string",
-      "description": "Typed action vocabulary. Unregistered actions are denied by the policy engine.",
+      "description": "Full typed action vocabulary, including the rollback exemption. Unregistered actions are denied by the policy engine.",
       "enum": [
         "telemetry.query",
         "telemetry.read",

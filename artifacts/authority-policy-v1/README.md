@@ -32,55 +32,44 @@ are never pooled with a different one.
 
 - `contract_version` and `default_tier` are `const`, so a policy cannot claim a version or a
   default posture it was not produced under.
+- Each tier's `allowed_actions` is restricted to its own action classes: `read-only` cannot list a
+  `monitor.*` or `contain.*` action, and `monitor` cannot list a `contain.*` action. The tiers are
+  still cumulative by construction.
 - `read-only` is `mutation: none`, auto-executes, and needs neither approval nor a sandbox.
 - `monitor` is `mutation: observability`, auto-executes, and **requires a rollback**.
 - `contain` is `mutation: state-changing`, **never auto-executes**, and requires **both** analyst
   approval and a sandbox.
+- `contain.rollback` is not a contain action. The `rollback` object makes it exempt from a second
+  approval and sandbox, requires the original `approval_id`, auto-reverts at window end, and
+  escalates immediately on failure.
 - `agent_may_approve`, `standing_approvals_allowed`, and `model_output_is_approval` are all
   `false`; `deny_by_default` is `true`.
 - `production_fallback` is `deny`, so a missing or failed sandbox cannot silently become a
   production action.
+- The v1 budgets, the 900-second approval TTL, and the four-expansion cap are pinned with `const`.
+  A relaxed value cannot validate without a version bump. Reflection budgets live only in
+  `budgets`; the critic names `budgets` as their source and does not duplicate them.
 - There are exactly 14 ATT&CK-stage rows, each with a default window, a maximum window, target
   granularity, and the tiers allowed at that stage.
-- The prohibited list cannot be empty; the reference instance names unsandboxed autonomous SOAR
-  explicitly.
-- The audit record includes the authenticated `org_id`, `user_id`, and `data_scope`, so an
-  authority decision can never be separated from the evidence scope it was allowed to touch.
+- `prohibited` is exactly the eleven v1 prohibitions. Removing, replacing, or relaxing one fails
+  validation, so "unsandboxed autonomous SOAR is ruled out" is enforced, not just stated.
+- Approval binding includes every tactic context it names, and the audit fields include
+  `org_id`, `user_id`, `data_scope`, `tactic_context`, and `policy_hash`, so an authority decision
+  can never be separated from its evidence scope, tactics, or the exact policy instance.
 
 The schema cannot express every relation (for example, `default_window_seconds <=
-max_window_seconds`), so the validation snippet below checks the remaining invariants.
+max_window_seconds`), so the checked-in validator below asserts the remaining invariants.
 
 ## Validating
 
 ```bash
-python -c "
-import json, jsonschema
-
-schema = json.load(open('artifacts/authority-policy-v1/authority-policy.schema.json'))
-doc = json.load(open('artifacts/authority-policy-v1/example-policy.json'))
-
-jsonschema.Draft202012Validator.check_schema(schema)
-jsonschema.validate(doc, schema)
-
-rows = doc['attack_stage_windows']
-assert len({r['tactic'] for r in rows}) == 14
-assert all(r['default_window_seconds'] <= r['max_window_seconds'] for r in rows)
-
-tiers = doc['tiers']
-read = set(tiers['read-only']['allowed_actions'])
-monitor = set(tiers['monitor']['allowed_actions'])
-contain = set(tiers['contain']['allowed_actions'])
-assert read <= monitor <= contain
-assert tiers['contain']['approval_required'] and tiers['contain']['sandbox_required']
-assert not tiers['contain']['auto_execute']
-
-assert doc['default_tier'] == 'read-only'
-assert 'Unsandboxed autonomous SOAR execution' in doc['prohibited']
-audit = set(doc['audit']['required_fields'])
-assert {'org_id', 'user_id', 'data_scope'} <= audit
-print('ok')
-"
+python artifacts/authority-policy-v1/validate.py
 ```
+
+`validate.py` checks the schema metaschema, validates `example-policy.json`, asserts the
+cross-field invariants, and runs negative controls for every enforced rule. CI runs it in
+`.github/workflows/docs.yml`, and `scripts/check.sh docs` runs it locally. Do not hand-run a
+shorter snippet and call the contract verified.
 
 ## Changing the policy
 

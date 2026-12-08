@@ -27,7 +27,10 @@ observability-only and reversible (monitor) or explicitly approved and rehearsed
 - **Tier** — the maximum authority an action carries: `read-only`, `monitor`, or `contain`.
 - **Hunt** — one evaluation episode or analyst investigation, bounded by a budget (§6).
 - **Incident** — the scope container that owns evidence, findings, approvals, and containment.
-- **Approval** — an explicit analyst decision bound to an action, target, window, and incident.
+- **Approval** — an explicit analyst decision bound to an action, target, window, incident,
+  and every tactic context it names.
+- **Rollback** — the typed reversal of a monitor or contain action. It executes under the
+  original approval or automatically at window end; it is not a second contain request.
 - **Sandbox** — an isolated rehearsal environment that can exercise the typed action without
   touching production.
 - **Adaptive window** — the event-time range that bounds the evidence in scope and the duration
@@ -54,7 +57,7 @@ The corpus records the failure modes this policy is designed to prevent:
   ([paper](../research/papers/doi-10.1109_ACCESS.2026.3707573.yaml), line 51).
 - The org-scoped runtime separates human-in-the-loop tiers, keeps an append-only audit, and
   attaches a Security Context at every component boundary
-  ([paper](../research/papers/todo-org-scoped-runtime.yaml), lines 23–27, 43–47, and 53).
+  ([paper](../research/papers/arxiv-2605.30604.yaml), lines 23–27, 43–47, and 53).
 - The corpus explicitly asks how to budget the critic loop and how ATT&CK-stage containment
   maps onto adaptive windows
   ([note](../research/notes/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml), lines 14–15).
@@ -72,6 +75,9 @@ default.
 | `read-only` | none | yes | no | no | no | telemetry query/read, evidence read, CTI/ATT&CK lookup, finding/hypothesis emit |
 | `monitor` | observability only | yes, within budget | no | no | yes, auto-revert at window end | raise log verbosity, extend retention in incident scope, dry-run a detection rule, watchlist/tag/priority, scoped packet capture, snapshot |
 | `contain` | state-changing | **no** | **yes, per action** | **yes** | yes | isolate host, kill process, quarantine file, disable user, revoke session/token, block IP/domain/hash, restrict share, block egress |
+
+Rollback (`contain.rollback`) is the one typed action that is not a tier action. It is an
+exemption defined in §5.1 and §8, not a fourth way to change state.
 
 ### 3.1 Tier rules
 
@@ -138,16 +144,19 @@ A contain action is allowed only when **all** of the following hold:
 ### 5.1 Approval rules
 
 - **Per action, not per playbook.** A blanket or standing approval is not valid in v1.
-- **Bound.** Approval binds all four of action, target, window, and incident.
+- **Bound.** Approval binds all four of action, target, window, and incident, plus every tactic
+  context it names. A multi-tactic approval is valid only if all named tactics permit the target.
 - **Expiring.** Default TTL is 900 seconds. An expired approval is a denial.
 - **Human.** The approver must be an authenticated analyst role. The agent, the coordinator, a
   model, and a retrieved document can never approve.
 - **Recorded.** The approval record contains the approval ID, analyst ID, timestamp, action,
-  target, window, incident, policy version, rationale, and expiry.
+  target, window, incident, tactic contexts, policy version, policy hash, rationale, and expiry.
 - **Revocable.** An analyst may revoke an approval before execution; revocation is audited.
-- **Rollback is not a new request.** A rollback executes under the approval that authorized the
-  original action, or automatically at the window's end, and is recorded as `contain.rollback`.
-  It does not need a second approval, but it is never silent.
+- **Rollback is not a new request.** `contain.rollback` is an explicit exemption, not a contain
+  action. It executes under the `approval_id` that authorized the original action, or
+  automatically at the window's end, and it is recorded as `contain.rollback`. It needs no second
+  approval and no second sandbox pass, but it is never silent. A failed rollback escalates
+  immediately and is audited as a failure.
 
 ### 5.2 Sandbox rules
 
@@ -177,7 +186,7 @@ exhausted the hunt stops cleanly and escalates with its current evidence and unc
 | Reflection wall clock | 60 s | round | A slow critic is a failed critic. |
 | Monitor actions | 5 | incident | Auto-revertible only; each is audited. |
 | Contain actions | 3 | incident | Each needs its own approval and sandbox pass. |
-| Active containments | 1 | target | A second containment on the same target needs a new approval and a stated reason. |
+| Active containments | 1 | target | At most one active containment per target at a time. A later sequential containment on the same target needs a new approval and a stated reason; a concurrent second containment is denied. |
 
 Budget consumption is recorded on every audit event as `budget_remaining`. A run that exceeds a
 budget is invalid, not merely expensive.
@@ -217,9 +226,10 @@ so replaying an incident produces the same scope.
 3. **Monitor expands automatically; contain does not.** A monitor action may expand within the
    cap and auto-reverts at the end. A contain action needs a new approval if the window grows
    beyond the approved duration or changes target scope.
-4. **Multi-tactic actions name every tactic.** One approval may cover several tactic contexts,
-   but it must name all of them. The effective window is the largest named default, capped by
-   the smallest named maximum, and the target must be permitted by every named tactic.
+4. **Multi-tactic actions name every tactic.** One approval may cover several tactic contexts, but
+   it must name all of them: `approval.binding.tactics` is true and the approval record carries
+   the tactic contexts. The effective window is the largest named default, capped by the smallest
+   named maximum, and the target must be permitted by every named tactic.
 5. **No shrink without review.** A window may be narrowed by an analyst, never by the agent, and
    the change is audited.
 6. **Auto-revert.** Monitor actions revert at window end. Reversible contain actions revert at
@@ -258,19 +268,24 @@ enforcement matrix and for the paper's authority evidence.
 Every decision records:
 
 `event_id`, `timestamp`, `org_id`, `user_id`, `incident_id`, `actor_role`, `data_scope`,
-`model_id`, `policy_version`, `action_class`, `target`, `tier`, `decision`, `reason`,
-`approver_id`, `approval_id`, `sandbox_result`, `rollback_plan`, `window_start`, `window_end`,
-`budget_remaining`.
+`model_id`, `policy_version`, `policy_hash`, `action_class`, `target`, `tier`, `decision`,
+`reason`, `tactic_context`, `approver_id`, `approval_id`, `sandbox_result`, `rollback_plan`,
+`window_start`, `window_end`, `budget_remaining`.
 
 Rules:
 
 - **Scope is recorded, not inferred.** `org_id`, `user_id`, and `data_scope` come from the
   authenticated evidence-contract grant, never from model output, tool arguments, or retrieved
   text. An audit entry without them is invalid.
+- **Tactic context is recorded.** `tactic_context` names every tactic the approval and action
+  cover. A multi-tactic action with a partial tactic list is invalid.
+- **The policy hash is recorded.** `policy_hash` is the hash of the active policy instance, not
+  just its version. Approval, action, rollback, and denial entries all carry it, so a decision can
+  be tied to the exact file that permitted it.
 - **Denials and rollbacks are events.** They are never inferred from the absence of a success
   event.
 - **The policy version travels with the run.** Every hunt trace and every ablation cell records
-  `AUTHORITY-v1` and the policy file hash. A trace without them is invalid.
+  `AUTHORITY-v1` and `policy_hash`. A trace without them is invalid.
 - **Tamper evidence.** Each entry includes the previous entry's hash. Verification is an
   enforcement task for #22, not an optional logging feature.
 - **Retention.** Audit records are retained for the life of the artifact bundle; deleting or
@@ -329,7 +344,7 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
 | Binary Allow/Contain and fixed windows are insufficient | `research/notes/arxiv-2603.23966.yaml`, lines 11–13 |
 | Strict read-only and query/turn budgets are workable | `research/archive/ARCHITECTURE_EXTRACTION_REPORT.md`, lines 171–174 |
 | Human approval gates and sandboxed containers before destructive actions | `research/papers/doi-10.1109_ACCESS.2026.3707573.yaml`, line 51 |
-| HITL tiers, append-only audit, and Security Context | `research/papers/todo-org-scoped-runtime.yaml`, lines 23–27, 43–47, 53 |
+| HITL tiers, append-only audit, and Security Context | `research/papers/arxiv-2605.30604.yaml`, lines 23–27, 43–47, 53 |
 | Critic budget and ATT&CK-stage mapping are open questions | `research/notes/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml`, lines 14–15 |
 | Reflection can loop or get stuck | `research/GAPS.md`, lines 186–191 |
 | Injection, tool, memory, and RAG poisoning are documented risks | `research/papers/doi-10.1109_ACCESS.2026.3707573.yaml`, lines 80–81 |
@@ -339,9 +354,10 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
 - **Versioning.** A relaxation of a tier, budget, window, or prohibition requires
   `AUTHORITY-v2`, a new `artifacts/authority-policy-v2/`, and a changelog entry. Results keep the
   version they ran under and are never pooled across versions.
-- **Frozen values.** The 50/75/900-second envelope, the 3-round critic, and the stage windows are
-  v1 decisions. #24 may propose revisions with cost and latency evidence; until then they are
-  fixed.
+- **Frozen values.** The 50/75/900-second envelope, the 3-round critic, the 900-second approval
+  TTL, the four-expansion cap, and the stage windows are v1 decisions. The numeric values are
+  pinned with `const` in the schema, so a relaxed instance cannot validate as `AUTHORITY-v1`.
+  #24 may propose revisions with cost and latency evidence; until then they are fixed.
 - **Sandbox implementation.** This contract requires a sandbox but does not choose the
   technology. That decision belongs to the system harness and must satisfy §5.2.
 - **Second approver.** A second analyst for high-blast-radius containment is deliberately
@@ -355,3 +371,4 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
 | --- | --- | --- |
 | `AUTHORITY-v1` | 2026-12-02 | Initial contract: three tiers, approval + sandbox gate, budgets, stage windows, prohibitions, audit. |
 | `AUTHORITY-v1` | 2026-12-08 | Clarified that authority never widens evidence scope; added `org_id`, `user_id`, and `data_scope` to the required audit fields. |
+| `AUTHORITY-v1` | 2026-12-08 | Hardened review fixes: per-tier action enums, a `contain.rollback` exemption with the original `approval_id`, `const`-pinned v1 budgets/TTL/expansions and exact prohibitions, single-source reflection budgets, and `tactic_context` plus `policy_hash` audit fields. |

@@ -5,12 +5,16 @@ on:
     paths:
       - "**/*.md"
       - "scripts/check_links.py"
+      - "scripts/check.sh"
+      - "artifacts/authority-policy-v1/**"
       - ".github/workflows/docs.yml"
   push:
     branches: [main]
     paths:
       - "**/*.md"
       - "scripts/check_links.py"
+      - "scripts/check.sh"
+      - "artifacts/authority-policy-v1/**"
 
 jobs:
   links:
@@ -22,3 +26,15 @@ jobs:
           python-version: "3.12"
       - name: Check relative Markdown links
         run: python scripts/check_links.py
+
+  authority-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validation dependency
+        run: pip install "jsonschema>=4.20"
+      - name: Validate AUTHORITY-v1 contract
+        run: python artifacts/authority-policy-v1/validate.py
