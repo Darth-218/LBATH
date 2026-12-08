@@ -130,17 +130,26 @@ def failed_bars(
     tactics: list[dict[str, float | int | str]],
     leakage: dict[str, bool],
     bars: dict[str, float] | None = None,
+    episode_count: int | None = None,
 ) -> tuple[float, list[str], float]:
     """Return (composite score, failed bars, recall lower bound).
 
     A bar is cleared only by the interval's *lower* bound (method section 5),
-    so a mean above the bar with an interval straddling it fails.
+    so a mean above the bar with an interval straddling it fails. A run with
+    fewer than two episodes has a degenerate interval (`ci95_low == ci95_high`),
+    which would clear every bar on its own; it is reported as a failed bar here
+    rather than left to the reader of the interval.
     """
     thresholds = dict(BARS)
     if bars:
         thresholds.update(bars)
 
     failures: list[str] = []
+    if episode_count is not None and episode_count < 2:
+        failures.append(
+            f"fewer than two episodes ({episode_count}): the bootstrap interval is a "
+            "point estimate, so no bar can be cleared"
+        )
 
     graded = tabled.get("recall_graded")
     if graded is None or graded.ci95_low < thresholds["recall_graded"]:

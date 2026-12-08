@@ -274,11 +274,26 @@ def _build_bundle(document: dict) -> RunBundle:
                         f"{episode_id}/seed {seed}: finding {raw_finding['finding_id']!r} "
                         f"cites unknown record {pointer!r}",
                     )
+            raw_actions = raw_rollout.get("actions") or []
             if actions_scored:
                 _require(
                     raw_rollout.get("actions") is not None,
                     f"{episode_id}/seed {seed}: actions_scored is true but the "
                     "rollout records no actions; regret is undefined without them",
+                )
+            else:
+                _require(
+                    not raw_actions,
+                    f"{episode_id}/seed {seed}: the rollout records "
+                    f"{len(raw_actions)} action(s) but actions_scored is false; "
+                    "drop the actions or score them with a cost matrix",
+                )
+            for raw_action in raw_actions:
+                _require(
+                    raw_action["target_event_id"] in by_event,
+                    f"{episode_id}/seed {seed}: action {raw_action['action_id']!r} "
+                    f"targets event {raw_action['target_event_id']!r}, which is not "
+                    "in the evidence snapshot, so its cost cannot be judged",
                 )
 
             rollouts.append(
@@ -302,7 +317,7 @@ def _build_bundle(document: dict) -> RunBundle:
                     ),
                     actions=tuple(
                         Action(action_id=a["action_id"], target_event_id=a["target_event_id"])
-                        for a in (raw_rollout.get("actions") or [])
+                        for a in raw_actions
                     ),
                     cost=Cost(
                         usd=raw_rollout["cost"]["usd"],
