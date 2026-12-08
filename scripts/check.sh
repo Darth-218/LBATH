@@ -16,6 +16,7 @@ cd "$root"
 
 run_docs() {
   python3 scripts/check_links.py
+  python3 artifacts/authority-policy-v1/validate.py
 }
 
 run_research() {
