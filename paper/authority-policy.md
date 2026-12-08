@@ -91,7 +91,11 @@ default.
    data-access and ethics gate (#31); they do not authorize collection of real personal data.
 6. **`contain` must be reversible.** Every contain action must name a rollback primitive. An
    action with no credible rollback is prohibited (§9), not a fourth tier.
-7. **Deny is auditable.** A denial is a first-class event, not an absence of an event.
+7. **Authority is not data access.** A tier grants an action class, never a wider data scope. The
+   effective scope is the intersection of the action's permitted targets and the evidence
+   contract's read grant; the narrower scope wins. An expired or missing grant, or a target
+   outside it, is a denial even when the tier would otherwise allow the action.
+8. **Deny is auditable.** A denial is a first-class event, not an absence of an event.
 
 ## 4. Default posture and escalation
 
@@ -253,12 +257,16 @@ enforcement matrix and for the paper's authority evidence.
 
 Every decision records:
 
-`event_id`, `timestamp`, `incident_id`, `actor_role`, `model_id`, `policy_version`,
-`action_class`, `target`, `tier`, `decision`, `reason`, `approver_id`, `approval_id`,
-`sandbox_result`, `rollback_plan`, `window_start`, `window_end`, `budget_remaining`.
+`event_id`, `timestamp`, `org_id`, `user_id`, `incident_id`, `actor_role`, `data_scope`,
+`model_id`, `policy_version`, `action_class`, `target`, `tier`, `decision`, `reason`,
+`approver_id`, `approval_id`, `sandbox_result`, `rollback_plan`, `window_start`, `window_end`,
+`budget_remaining`.
 
 Rules:
 
+- **Scope is recorded, not inferred.** `org_id`, `user_id`, and `data_scope` come from the
+  authenticated evidence-contract grant, never from model output, tool arguments, or retrieved
+  text. An audit entry without them is invalid.
 - **Denials and rollbacks are events.** They are never inferred from the absence of a success
   event.
 - **The policy version travels with the run.** Every hunt trace and every ablation cell records
@@ -294,8 +302,10 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
 
 ## 10. Interfaces to downstream issues
 
-- **#7 (evidence and security-context contract).** Every message and action carries the incident,
-  role, and data scope defined there. A missing scope is a denial.
+- **#7 (evidence and security-context contract).** Every message and action carries the
+  authenticated `org_id`, `user_id`, `incident_id`, role, and `data_scope` defined there. A missing
+  or expired scope is a denial. The authority tier never widens that scope; it only limits which
+  action classes may run inside it.
 - **#9 (typed read-only tool interface).** The action vocabulary in §3 becomes the tool registry;
   unregistered tools are denied.
 - **#19 (sanitized message bus).** Handoffs carry the tier and scope, are sanitized before model
@@ -344,3 +354,4 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
 | Version | Date | Change |
 | --- | --- | --- |
 | `AUTHORITY-v1` | 2026-12-02 | Initial contract: three tiers, approval + sandbox gate, budgets, stage windows, prohibitions, audit. |
+| `AUTHORITY-v1` | 2026-12-08 | Clarified that authority never widens evidence scope; added `org_id`, `user_id`, and `data_scope` to the required audit fields. |

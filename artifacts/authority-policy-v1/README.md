@@ -44,6 +44,8 @@ are never pooled with a different one.
   granularity, and the tiers allowed at that stage.
 - The prohibited list cannot be empty; the reference instance names unsandboxed autonomous SOAR
   explicitly.
+- The audit record includes the authenticated `org_id`, `user_id`, and `data_scope`, so an
+  authority decision can never be separated from the evidence scope it was allowed to touch.
 
 The schema cannot express every relation (for example, `default_window_seconds <=
 max_window_seconds`), so the validation snippet below checks the remaining invariants.
@@ -74,6 +76,8 @@ assert not tiers['contain']['auto_execute']
 
 assert doc['default_tier'] == 'read-only'
 assert 'Unsandboxed autonomous SOAR execution' in doc['prohibited']
+audit = set(doc['audit']['required_fields'])
+assert {'org_id', 'user_id', 'data_scope'} <= audit
 print('ok')
 "
 ```

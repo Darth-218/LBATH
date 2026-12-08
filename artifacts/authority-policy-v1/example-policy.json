@@ -267,8 +267,11 @@
     "required_fields": [
       "event_id",
       "timestamp",
+      "org_id",
+      "user_id",
       "incident_id",
       "actor_role",
+      "data_scope",
       "model_id",
       "policy_version",
       "action_class",
