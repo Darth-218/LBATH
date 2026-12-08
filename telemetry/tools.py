@@ -62,6 +62,10 @@ class TraceEntry:
     recorded: str
 
 
+class UnverifiedTraceError(ValueError):
+    """A public evaluator bundle cannot attest to the original query arguments."""
+
+
 class ReadTools:
     def __init__(self, reader: Reader, hunt_id: str, episode_id: str, seed: int, max_calls: int = MAX_CALLS):
         """The harness binds the hunt identity and budget; neither is a tool argument."""
@@ -69,7 +73,6 @@ class ReadTools:
             raise ValueError("invalid hunt binding")
         if type(max_calls) is not int or not 1 <= max_calls <= MAX_CALLS:
             raise ValueError("invalid hunt budget")
-        self._reader = reader
         self._db = reader._db
         self._hunt, self._episode, self._seed = hunt_id, episode_id, seed
         self._cap = max_calls
@@ -77,10 +80,19 @@ class ReadTools:
         binding = encode({"context": reader._request | {"data_scope": scope}, "episode": episode_id,
                           "seed": seed, "max_calls": max_calls})
         with self._db:
-            self._db.execute("INSERT INTO hunts(id,binding) VALUES (?,?) ON CONFLICT(id) DO NOTHING",
-                             (hunt_id, binding))
-            if self._db.execute("SELECT binding FROM hunts WHERE id=?", (hunt_id,)).fetchone()[0] != binding:
+            self._db.execute("""
+                INSERT INTO hunts(id,binding,evidence_cutoff)
+                VALUES (?,?,COALESCE(?,(SELECT COALESCE(MAX(ingest_seq),0) FROM records)))
+                ON CONFLICT(id) DO NOTHING
+            """, (hunt_id, binding, reader._cutoff))
+            old_binding, cutoff = self._db.execute(
+                "SELECT binding,evidence_cutoff FROM hunts WHERE id=?", (hunt_id,)
+            ).fetchone()
+            if old_binding != binding:
                 raise PermissionError("hunt binding mismatch")
+            if cutoff is None:
+                raise ValueError("legacy hunt has no recorded evidence checkpoint")
+            self.evidence = reader._at_checkpoint(cutoff)
 
     def _reserve(self, strategy: str, query: str):
         with self._db:
@@ -106,7 +118,7 @@ class ReadTools:
         try:
             seq, charged = self._reserve(strategy, description)
             try:
-                self._reader._scope()
+                self.evidence._scope()
                 if not charged:
                     result = Result(Status.BUDGET)
                 elif params is None:
@@ -114,11 +126,11 @@ class ReadTools:
                 else:
                     limit = params["limit"]
                     if fixed_ids is None:
-                        ids = self._reader._search_ids(params["start"], params["end"], params["code"], limit + 1)
-                        observations = self._reader.observations(ids[:limit])
+                        ids = self.evidence._search_ids(params["start"], params["end"], params["code"], limit + 1)
+                        observations = self.evidence.observations(ids[:limit])
                     else:
                         ids = fixed_ids
-                        observations = self._reader.observations(ids)[:limit]
+                        observations = self.evidence.observations(ids)[:limit]
                     result = Result(Status.OK, observations, len(ids) > limit)
             except PermissionError:
                 result = Result(Status.DENIED)
@@ -145,7 +157,7 @@ class ReadTools:
 
     def audit(self, episode_id: str, seed: int) -> list[TraceEntry]:
         """All attempts for this grant and rollout, in reservation order."""
-        self._reader._scope()
+        self.evidence._scope()
         if (episode_id, seed) != (self._episode, self._seed):
             return []
         rows = self._db.execute("""
@@ -153,9 +165,14 @@ class ReadTools:
         """, (self._hunt,))
         trace = [TraceEntry(query, tuple(json.loads(ids)), strategy, status, recorded)
                  for query, ids, strategy, status, recorded in rows]
-        self._reader._scope()
+        self.evidence._scope()
         return trace
 
     def iter_queries(self, episode_id: str, seed: int) -> list[TraceEntry]:
-        """Direct tool calls are audited but are not #11 retrieval calls."""
-        return [entry for entry in self.audit(episode_id, seed) if entry.strategy != "search"]
+        """Refuse scoring when redaction makes trace-grep coverage unknowable."""
+        trace = self.audit(episode_id, seed)
+        if any(entry.query == "<invalid>" for entry in trace):
+            # PR #40 has no 'unverified' state. A placeholder must not become a
+            # successful leakage check. Full arguments never enter either log.
+            raise UnverifiedTraceError("trace-grep unverified: rejected arguments were redacted")
+        return [entry for entry in trace if entry.strategy != "search"]

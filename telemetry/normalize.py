@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from importlib import import_module
@@ -21,6 +22,8 @@ for variant in SCHEMA["oneOf"]:
     CODES[fields["family"]["const"]] = frozenset(fields["code"]["enum"])
 OBSERVATIONS = frozenset.union(*CODES.values())
 UTC = timezone.utc
+AUDIT_HEADER = re.compile(r"^type=([A-Z_]+)\s+msg=audit\(([0-9]+(?:\.[0-9]+)?):([0-9]+)\):")
+SEARCH_FIELDS = {"_score", "sort", "highlight", "fields", "matched_queries", "_explanation", "inner_hits"}
 
 
 def encode(value) -> bytes:
@@ -47,12 +50,15 @@ class Source:
     index: str
     adapter: str
     collector: str
+    management_only: bool = False
 
     def __post_init__(self):
         if not all(ID.is_valid(x) for x in (self.org, self.incident, self.collector)):
             raise ValueError("missing collector registration")
         if not INDEX.is_valid(self.index) or self.adapter not in ("opensearch", "cloudtrail", "zeek"):
             raise ValueError("invalid source registration")
+        if type(self.management_only) is not bool or (self.management_only and self.adapter != "cloudtrail"):
+            raise ValueError("management-only registration applies to CloudTrail")
 
 
 @dataclass(frozen=True)
@@ -69,7 +75,52 @@ class Normalized:
         return encode(asdict(self))
 
 
-def _wazuh(data: dict) -> tuple[str, str, datetime]:
+def _unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON field in collector record")
+    return obj
+
+
+def same_indexed_document(source: Source, native_id: str, first: bytes, repeat: bytes) -> bool:
+    """Compare complete hits without search decorations. The stored bytes never change."""
+    def number(token):
+        # Keep exact JSON numbers distinct from booleans, strings and JSON arrays.
+        return ("number", token)
+
+    def identity(raw):
+        hit = json.loads(raw, object_pairs_hook=_unique_fields, parse_float=number, parse_int=number)
+        if not isinstance(hit, dict) or not isinstance(hit.get("_source"), dict):
+            raise ValueError("missing indexed document")
+        if (hit.get("_index"), hit.get("_id")) != (source.index, native_id):
+            raise ValueError("locator mismatch")
+        return {key: value for key, value in hit.items() if key not in SEARCH_FIELDS}
+
+    try:
+        return identity(first) == identity(repeat)
+    except (ValueError, RecursionError):
+        return False
+
+
+def _audit_time(audit: dict, full_log: str) -> datetime:
+    # Wazuh 4.12 decodes only the serial. Event time is in the kernel header.
+    audit_id = str(audit["id"])
+    header = AUDIT_HEADER.match(full_log)
+    if header:
+        kind, seconds, serial = header.groups()
+        if kind != audit["type"] or audit_id not in (serial, f"{seconds}:{serial}"):
+            raise ValueError("kernel header disagrees with decoded audit metadata")
+    else:
+        # Earlier fixtures/adapters retained the complete epoch:serial as audit.id.
+        if full_log or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?:[0-9]+", audit_id):
+            raise ValueError("missing kernel event clock")
+        seconds = audit_id.split(":")[0]
+    whole, _, fraction = seconds.partition(".")
+    return datetime.fromtimestamp(int(whole), UTC).replace(microsecond=int(fraction[:6].ljust(6, "0")))
+
+
+def _wazuh(alert: dict) -> tuple[str, str, datetime]:
+    data = alert["data"]
     if "win" in data:
         system = data["win"]["system"]
         if system["providerName"].lower() != "microsoft-windows-sysmon":
@@ -78,20 +129,35 @@ def _wazuh(data: dict) -> tuple[str, str, datetime]:
         # Sysmon's SystemTime, unlike a display clock, carries a UTC offset.
         return "sysmon", code, parse_time(system["systemTime"])
     audit = data["audit"]
+    full_log = alert.get("full_log", "")
+    at = _audit_time(audit, full_log)
     if audit["type"] == "USER_AUTH":
-        code = {"failed": "auth.login_failed", "success": "auth.login_success"}[audit["res"]]
+        result = audit.get("res")
+        if full_log:
+            outcome = re.search(r"\sres=(failed|success)'?\s*\Z", full_log)
+            if outcome:
+                if result is not None and result != outcome[1]:
+                    raise ValueError("conflicting authentication outcome")
+                result = outcome[1]
+        code = {"failed": "auth.login_failed", "success": "auth.login_success"}[result]
     elif audit["type"] == "EXECVE":
+        code = "process.exec"
+    elif audit["type"] == "SYSCALL" and isinstance(audit.get("execve"), dict):
+        if not isinstance(audit["execve"].get("a0"), str) or not audit["execve"]["a0"]:
+            raise ValueError("missing decoded EXECVE argument")
         code = "process.exec"
     else:
         raise ValueError("unsupported audit type")
-    # Linux audit's audit(epoch:serial) ID carries the source event time.
-    seconds, serial = audit["id"].split(":")
-    if not serial.isdecimal():
-        raise ValueError("invalid audit serial")
-    return "auditd", code, datetime.fromtimestamp(float(seconds), UTC)
+    return "auditd", code, at
 
 
-def _cloudtrail(record: dict) -> tuple[str, str, datetime]:
+def _cloudtrail(record: dict, management_only: bool) -> tuple[str, str, datetime]:
+    if "eventCategory" in record and record["eventCategory"] != "Management":
+        raise ValueError("not a CloudTrail management event")
+    if "managementEvent" in record and record["managementEvent"] is not True:
+        raise ValueError("not a CloudTrail management event")
+    if not management_only and "eventCategory" not in record and "managementEvent" not in record:
+        raise ValueError("unclassified event in a mixed CloudTrail partition")
     if record["eventType"] != "AwsApiCall" or not all(
         isinstance(record[key], str) and record[key].strip() for key in ("eventSource", "eventName")
     ):
@@ -108,16 +174,16 @@ def normalize(source: Source, native_id: str, raw: bytes) -> Normalized:
     if not ID.is_valid(native_id) or not isinstance(raw, bytes):
         raise ValueError("collector must supply a native event ID and exact bytes")
     try:
-        doc = json.loads(raw)
+        doc = json.loads(raw, object_pairs_hook=_unique_fields)
         duration = None
         if source.adapter == "opensearch":
             if (doc["_index"], doc["_id"]) != (source.index, native_id):
                 raise ValueError("OpenSearch hit disagrees with its collector locator")
-            family, code, at = _wazuh(doc["_source"]["data"])
+            family, code, at = _wazuh(doc["_source"])
         elif source.adapter == "cloudtrail":
             if doc["eventID"] != native_id:
                 raise ValueError("CloudTrail locator mismatch")
-            family, code, at = _cloudtrail(doc)
+            family, code, at = _cloudtrail(doc, source.management_only)
         else:
             if doc["uid"] != native_id or doc.get("_path", "conn") != "conn":
                 raise ValueError("Zeek conn locator mismatch")

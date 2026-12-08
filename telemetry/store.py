@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from .normalize import CODES, ID, UTC, Normalized, Source, encode, evidence, normalize, parse_time, utc_text
+from .normalize import (
+    CODES, ID, UTC, Normalized, Source, encode, evidence, normalize, parse_time, same_indexed_document, utc_text,
+)
 
 
 def now() -> str:
@@ -77,21 +79,40 @@ class Store:
                 record_id TEXT, purpose TEXT, decision TEXT
             );
         """)
+        # Serialize first-open upgrades with collectors and other workers. Do not
+        # invent a provenance scope or a historical cutoff for pre-upgrade rows.
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            version = self.db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                self.db.execute("ALTER TABLE records ADD COLUMN ingest_seq INTEGER")
+                self.db.execute("UPDATE records SET ingest_seq=rowid")
+                self.db.execute("CREATE UNIQUE INDEX records_sequence ON records(ingest_seq)")
+                self.db.execute("ALTER TABLE findings ADD COLUMN required_scope TEXT")
+                self.db.execute("ALTER TABLE hunts ADD COLUMN evidence_cutoff INTEGER")
+                self.db.execute("PRAGMA user_version=1")
+            elif version != 1:
+                raise ValueError(f"unsupported evidence database version: {version}")
 
     def close(self):
         self.db.close()
 
-    def _append(self, locator, layer, parent, payload, writer, at=None, code=None):
+    def _append(self, locator, layer, parent, payload, writer, at=None, code=None, hit_source=None):
         sha = digest(payload)
         record_id = handle(locator, layer, parent, sha)
         inserted = self.db.execute("""
-            INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            INSERT INTO records(org,incident,source,native,layer,id,parent,payload,sha,writer,recorded,at,code,ingest_seq)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(ingest_seq),0)+1 FROM records))
             ON CONFLICT(id) DO NOTHING
         """, (*locator, layer, record_id, parent, payload, sha, writer, now(), at, code))
         if not inserted.rowcount:
             prior = self.db.execute("""
                 SELECT org,incident,source,native,layer,parent,payload,sha,at,code FROM records WHERE id=?
             """, (record_id,)).fetchone()
+            if (hit_source is not None and payload != prior["payload"]
+                    and same_indexed_document(hit_source, locator[3], prior["payload"], payload)):
+                payload = prior["payload"]
+                sha = digest(payload)
             if tuple(prior) != (*locator, layer, parent, payload, sha, at, code):
                 raise ValueError("conflicting evidence delivery")
         return record_id
@@ -101,7 +122,8 @@ class Store:
             raise ValueError("collector must supply a native event ID and exact bytes")
         locator = (source.org, source.incident, source.index, native)
         with self.db:
-            raw_id = self._append(locator, "raw", None, raw, source.collector)
+            hit_source = source if source.adapter == "opensearch" else None
+            raw_id = self._append(locator, "raw", None, raw, source.collector, hit_source=hit_source)
         # If decoding fails (or the process stops), raw custody survives; retry is safe.
         event = normalize(source, native, raw)
         writer = f"TELEMETRY-v1/{source.adapter}"
@@ -169,27 +191,41 @@ class Store:
         request = reader._request
 
         def check_writer():
-            reader._scope()
+            # Free text has no per-field provenance. Protect the writer's
+            # entire authorized scope, which must cover its reader's inputs.
+            readable = reader._read_grant()["context"]["data_scope"]
             grant = writer_grant()
             ctx = grant.get("context") if isinstance(grant, dict) else None
             if (reader._db is not self.db or not evidence.CONTEXT.is_valid(ctx)
                     or grant.get("operation") != "finding.append"
                     or any(ctx[k] != request[k] for k in ("org_id", "incident_id", "user_id", "role"))
-                    or not set(request["data_scope"]).issubset(ctx["data_scope"])):
+                    or not set(readable).issubset(ctx["data_scope"])):
                 raise PermissionError("finding append denied")
+            return sorted(ctx["data_scope"])
 
-        check_writer()
+        required = check_writer()
         citations = [reader._citation(record_id) for record_id in handles]
         finding = {"finding_id": finding_id, "text": text, "citations": citations}
         evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/finding"}).validate(finding)
         key = (request["org_id"], request["incident_id"], finding_id)
+        stored_scope = json.dumps(required)
+        document = encode(finding)
         with self.db:
-            check_writer()
+            if check_writer() != required:
+                raise PermissionError("finding scope changed")
             cursor = self.db.execute("""
-                INSERT INTO findings VALUES (?,?,?,?,?,?) ON CONFLICT(org,incident,id) DO NOTHING
-            """, (*key, encode(finding), request["user_id"], now()))
-            if not cursor.rowcount and reader.finding(finding_id) != finding:
-                raise ValueError("conflicting finding")
+                INSERT INTO findings(org,incident,id,document,writer,recorded,required_scope)
+                VALUES (?,?,?,?,?,?,?) ON CONFLICT(org,incident,id) DO NOTHING
+            """, (*key, document, request["user_id"], now(), stored_scope))
+            if not cursor.rowcount:
+                prior = self.db.execute("""
+                    SELECT document,required_scope FROM findings WHERE org=? AND incident=? AND id=?
+                """, key).fetchone()
+                if prior["required_scope"] != stored_scope:
+                    raise PermissionError("finding append denied")
+                if prior["document"] != document:
+                    raise ValueError("conflicting finding")
+        # Return only the writer's submitted text and the handles just verified.
         return finding
 
 
@@ -198,20 +234,49 @@ class Reader:
         self._db = store.db
         self._request = deepcopy(request)
         self._grant = current_grant
+        self._cutoff = None
 
-    def _scope(self):
+    def _read_grant(self):
         grant = self._grant()
         scope = evidence.authorized_scope(self._request, grant, self._request)
         if scope is None or grant["operation"] != "evidence.read":
             raise PermissionError("evidence denied")
-        return sorted(scope)
+        return grant
+
+    def _scope(self):
+        self._read_grant()
+        return sorted(self._request["data_scope"])
+
+    def _at_checkpoint(self, cutoff: int) -> Reader:
+        if self._cutoff is not None and cutoff != self._cutoff:
+            raise ValueError("evidence checkpoint mismatch")
+        reader = copy(self)
+        reader._cutoff = cutoff
+        return reader
+
+    def snapshot(self) -> Reader:
+        """Pin an explicit pre-rollout evidence view; grants remain live."""
+        self._scope()
+        if self._cutoff is not None:
+            return self
+        cutoff = self._db.execute("SELECT COALESCE(MAX(ingest_seq),0) FROM records").fetchone()[0]
+        return self._at_checkpoint(cutoff)
 
     def _selection(self):
         indices = self._scope()
         marks = ",".join("?" for _ in indices)
-        return f"org=? AND incident=? AND source IN ({marks})", (
-            self._request["org_id"], self._request["incident_id"], *indices,
-        )
+        where = f"org=? AND incident=? AND source IN ({marks})"
+        args = (self._request["org_id"], self._request["incident_id"], *indices)
+        if self._cutoff is not None:
+            where += " AND ingest_seq<=?"
+            args += (self._cutoff,)
+        return where, args
+
+    def _normalized_child(self, raw_id):
+        where, args = self._selection()
+        return self._db.execute(f"""
+            SELECT id FROM records WHERE {where} AND parent=? AND layer='normalized' ORDER BY ingest_seq LIMIT 1
+        """, (*args, raw_id)).fetchone()
 
     def _verified(self, record_id: str):
         """Verify each parent in the same authorized locator before exposing a leaf."""
@@ -244,9 +309,7 @@ class Reader:
             current = row["parent"]
         if not chain:
             raise PermissionError("unresolved evidence")
-        if chain[0]["layer"] == "raw" and not self._db.execute(
-            "SELECT 1 FROM records WHERE parent=? AND layer='normalized'", (record_id,)
-        ).fetchone():
+        if chain[0]["layer"] == "raw" and self._normalized_child(record_id) is None:
             raise PermissionError("unresolved evidence")
         return chain
 
@@ -277,11 +340,14 @@ class Reader:
 
     def iter_records(self, incident_id: str) -> list[EvidenceRecord]:
         self._check_incident(incident_id)
+        if self._cutoff is None:
+            raise ValueError("export requires hunt.evidence or an explicit pre-rollout snapshot")
         where, args = self._selection()
         ids = self._db.execute(f"""
             SELECT id FROM records r WHERE {where} AND
-            (layer!='raw' OR EXISTS (SELECT 1 FROM records n WHERE n.parent=r.id)) ORDER BY id
-        """, args)
+            (layer!='raw' OR EXISTS (SELECT 1 FROM records n WHERE n.parent=r.id
+                                     AND n.layer='normalized' AND n.ingest_seq<=?)) ORDER BY id
+        """, (*args, self._cutoff))
         result = []
         for (record_id,) in ids:
             chain = self._verified(record_id)
@@ -289,9 +355,7 @@ class Reader:
             key = evidence.evaluator_event_id(leaf["org"], leaf["incident"], leaf["source"], leaf["native"])
             at = next((row["at"] for row in chain if row["layer"] == "normalized"), None)
             if at is None:  # the raw handle has a completed normalized child
-                child_id = self._db.execute(
-                    "SELECT id FROM records WHERE parent=? ORDER BY id LIMIT 1", (record_id,)
-                ).fetchone()[0]
+                child_id = self._normalized_child(record_id)[0]
                 at = self._verified(child_id)[0]["at"]
             result.append(EvidenceRecord(record_id, key, leaf["sha"], parse_time(at)))
         self._scope()
@@ -302,7 +366,7 @@ class Reader:
         where, args = self._selection()
         rows = self._db.execute(f"""
             SELECT id AS record_id,source AS source_index,native AS event_id,layer,parent AS parent_id,
-                   writer,recorded,sha AS sha256 FROM records WHERE {where} ORDER BY rowid
+                   writer,recorded,sha AS sha256 FROM records WHERE {where} ORDER BY ingest_seq
         """, args)
         result = [dict(row) for row in rows]
         self._scope()
@@ -313,12 +377,16 @@ class Reader:
         return {"record_id": record_id, "source_index": row["source"], "event_id": row["native"]}
 
     def finding(self, finding_id: str) -> dict:
-        self._scope()
-        row = self._db.execute("SELECT document FROM findings WHERE org=? AND incident=? AND id=?",
-                               (self._request["org_id"], self._request["incident_id"], finding_id)).fetchone()
-        if row is None:
+        scope = self._scope()
+        row = self._db.execute("""
+            SELECT document,required_scope FROM findings WHERE org=? AND incident=? AND id=?
+        """, (self._request["org_id"], self._request["incident_id"], finding_id)).fetchone()
+        if row is None or row["required_scope"] is None:
             raise PermissionError("unresolved evidence")
-        finding = json.loads(row[0])
+        required = json.loads(row["required_scope"])
+        if not evidence.CONTEXT.is_valid(self._request | {"data_scope": required}) or not set(required).issubset(scope):
+            raise PermissionError("unresolved evidence")
+        finding = json.loads(row["document"])
         evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/finding"}).validate(finding)
         for citation in finding["citations"]:
             if self._citation(citation["record_id"]) != citation:

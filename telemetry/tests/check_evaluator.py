@@ -14,7 +14,7 @@ from telemetry.normalize import evidence
 from telemetry.retrieval import retriever
 from telemetry.store import Store
 from telemetry.tests.test_foundation import CONTEXT, QUERY, RAW, SOURCES, read_grant
-from telemetry.tools import ReadTools, Status
+from telemetry.tools import ReadTools, Status, UnverifiedTraceError
 
 
 class EvaluatorHandoff(unittest.TestCase):
@@ -24,21 +24,24 @@ class EvaluatorHandoff(unittest.TestCase):
         ids = [store.ingest(source, "evt-42", raw) for source, raw in zip(SOURCES, RAW)]
         self.assertEqual(store.ingest(SOURCES[0], "evt-42", RAW[0]), ids[0])
         reader = store.reader(CONTEXT, read_grant)
-        self.assertIsInstance(reader, EvidenceStore)
         bundle = json.loads((EVALUATION_DIR / "tests/fixtures/mini_bundle.json").read_text(encoding="utf-8"))
         episode = bundle["episodes"][0]
         rollout = episode["rollouts"][0]
         tools = ReadTools(reader, "loader-hunt", episode["episode_id"], rollout["seed"])
+        self.assertIsInstance(tools.evidence, EvidenceStore)
         self.assertIsInstance(tools, RetrievalTrace)
         results = [retriever("active-query-first", tools).retrieve(replace(QUERY, code="process.start")),
                    retriever("fixed-rag", tools, [ids[-1]]).retrieve(QUERY)]
         self.assertTrue(all(r.status == Status.OK for r in results))
         handles = [r.observations[0].record_id for r in results]
-        finding = store.save_finding(reader, lambda: {"context": CONTEXT, "operation": "finding.append"},
+        finding = store.save_finding(tools.evidence, lambda: {"context": CONTEXT, "operation": "finding.append"},
                                      "f-telemetry", "Two cited observations", handles)
         rollout["findings"].append({"finding_id": finding["finding_id"], "sufficient": True,
                                     "evidence": [c["record_id"] for c in finding["citations"]]})
-        rows = freeze_evidence(reader, "inc-1")
+        late = json.loads(RAW[2]) | {"eventID": "post-run"}
+        store.ingest(SOURCES[2], "post-run", json.dumps(late).encode())
+        store.append_summary(SOURCES[0], "evt-42", ids[0], "Recorded after this run")
+        rows = freeze_evidence(tools.evidence, "inc-1")
         self.assertEqual(len(rows), 12)
         bundle["evidence"].extend(rows)
         rollout["retrieval"] = freeze_retrieval(tools, episode["episode_id"], rollout["seed"])
@@ -55,6 +58,27 @@ class EvaluatorHandoff(unittest.TestCase):
             self.assertIn(key, loaded.evidence.by_event)
             self.assertEqual(loaded.evidence.records[record_id].event_id, key)
             self.assertIsNotNone(loaded.evidence.by_event[key].timestamp)
+
+    def test_redacted_attempt_cannot_be_scored_as_a_clean_trace(self):
+        store = Store(":memory:")
+        self.addCleanup(store.close)
+        reader = store.reader(CONTEXT, read_grant)
+        for mode in ("search", "active-query-first", "fixed-rag"):
+            with self.subTest(mode=mode):
+                tools = ReadTools(reader, mode, "episode", 1, max_calls=1)
+                strategy = retriever("active-query-first", tools)
+                self.assertEqual(strategy.retrieve(QUERY).status, Status.OK)
+                self.assertEqual(freeze_retrieval(tools, "episode", 1)["queries"], 1)
+                # Even when budget exhaustion masks the validation error, the
+                # restricted audit knows the arguments cannot be inspected.
+                call = tools.search if mode == "search" else retriever(mode, tools).retrieve
+                self.assertEqual(call(replace(QUERY, code="private-synthetic-term")).status, Status.BUDGET)
+                audit = tools.audit("episode", 1)
+                self.assertEqual(audit[-1].query, "<invalid>")
+                self.assertNotIn("private-synthetic-term", str(audit))
+                reopened = ReadTools(reader, mode, "episode", 1, max_calls=1)
+                with self.assertRaisesRegex(UnverifiedTraceError, "trace-grep unverified"):
+                    freeze_retrieval(reopened, "episode", 1)
 
 
 if __name__ == "__main__":

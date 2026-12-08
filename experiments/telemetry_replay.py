@@ -59,8 +59,15 @@ def event_bytes(template, source, native, at, variant):
         if "win" in data:
             data["win"]["system"].update(systemTime=utc_text(at), eventID=("1", "3", "5")[variant])
         else:
-            data["audit"].update(id=f"{at.timestamp():.6f}:813", res=("failed", "success", "success")[variant],
-                                 type=("USER_AUTH", "USER_AUTH", "EXECVE")[variant])
+            clock = f"audit({at.timestamp():.6f}:813)"
+            if variant == 2:
+                data["audit"] = {"id": "813", "type": "SYSCALL", "execve": {"a0": "example"}}
+                full_log = f'type=SYSCALL msg={clock}: syscall=59 type=EXECVE msg={clock}: argc=1 a0="example"'
+            else:
+                result = ("failed", "success")[variant]
+                data["audit"] = {"id": "813", "type": "USER_AUTH", "res": result}
+                full_log = f"type=USER_AUTH msg={clock}: msg='op=PAM:authentication res={result}'"
+            record["_source"].update(full_log=full_log, timestamp=utc_text(at))
     elif source.adapter == "cloudtrail":
         record.update(eventID=native, eventTime=utc_text(at), readOnly=variant != 1)
         if variant == 1:
@@ -103,7 +110,7 @@ def run_split(store, split, seed):
     ingest_seconds = perf_counter() - timer
     ctx = {"org_id": split.tenant, "incident_id": "inc-replay", "user_id": "lab-reader",
            "role": "analyst", "data_scope": [index for index, _, _ in SOURCES]}
-    reader = store.reader(ctx, lambda: {"operation": "evidence.read", "context": ctx})
+    reader = store.reader(ctx, lambda: {"operation": "evidence.read", "context": ctx}).snapshot()
     # Prepare fixed context once, without using the cue list or scorer's handles.
     setup_timer = perf_counter()
     fixed = pin_context(reader, Search(start, start + timedelta(minutes=10), limit=K))
@@ -189,7 +196,7 @@ def run(output: Path):
               ROOT / "artifacts/evidence-contract-v1/contract.schema.json"]
     outputs = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(output.iterdir())}
     write_json(output / "manifest.json", {
-        "experiment": EXPERIMENT, "generator_version": 1, "base_seed": SEED,
+        "experiment": EXPERIMENT, "generator_version": 2, "base_seed": SEED,
         "split_seeds": [SEED + i for i in range(len(SPLITS))], "splits": [asdict(s) for s in SPLITS],
         "model": None, "prompts": [], "usd": 0, "data": "synthetic", "sqlite": sqlite3.sqlite_version,
         "python": platform.python_version(), "database": ":memory:", "timings": timings,

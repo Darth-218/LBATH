@@ -7,8 +7,9 @@ independent tenant-level replications.
 
 **Question.** At a site’s observed benign event rate, how often does a scoped
 read-only retriever return the independently adjudicated evidence for an
-analyst cue? Compare active-query-first with the same four fixed pre-rollout
-records used as the E023 comparator. This comparison does not measure attack
+analyst cue? Compare a ten-second active search filtered by the cue's code
+with the four newest records in each episode's ten-minute interval, pinned
+before the first cue as in E023. This comparison does not measure attack
 detection or compare general-purpose RAG systems.
 
 1. **Admission.** Before opening pilot evidence, the data owner and evaluator
