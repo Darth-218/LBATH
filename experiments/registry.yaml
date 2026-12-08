@@ -1,0 +1,143 @@
+# Experiment registry — LBATH
+#
+# Stable experiment IDs of the form `E###-short-name`. Every run that produces
+# a number cited in the paper must appear here, with its configuration, seeds,
+# model version, command, inputs, outputs and decision, before the result is
+# cited. Config drift invalidates an experiment: a changed config means a new ID.
+#
+# Validation: `python experiments/validate_registry.py` (also `bash scripts/check.sh experiments`).
+# Schema: `experiments/registry.schema.json`.
+registry_version: 1
+experiments:
+  - id: E023-telemetry-transfer
+    title: Retrieval under cross-platform telemetry and benign noise
+    issue: "#23"
+    research_question: RQ5
+    status: completed
+    description: >
+      Protocol v1 synthetic external-validity rehearsal. Measures whether a
+      read-only retriever selecting evidence for an analyst cue recovers more
+      handles than presenting the same fixed context for every cue. Unit is a
+      normalized evidence handle returned for its own cue; no model, prompts,
+      paid calls or response actions are involved.
+    config:
+      data: synthetic
+      generator_version: 1
+      base_seed: 23
+      split_seeds: [23, 24, 25, 26]
+      model: null
+      budget: "4 retrieval calls per cue, at most 4 handles per cue"
+      tolerance_s: 300
+    command: "python3 -B -m experiments.telemetry_replay --output /tmp/lbath-E023"
+    inputs:
+      - telemetry/tests/fixtures/sources.jsonl
+      - experiments/telemetry_replay.py
+      - experiments/E023-telemetry-transfer/README.md
+    outputs:
+      - results/E023-telemetry-transfer.json
+      - results/E023-telemetry-transfer.csv
+      - results/E023-telemetry-transfer.md
+    artifacts:
+      - artifacts/E023-telemetry-transfer/manifest.json
+      - artifacts/E023-telemetry-transfer/observations.jsonl
+    decision: "no-go for deployment (synthetic only); active-query-first selected for the next lab run"
+    notes: "Reference run frozen; held-out rows vary tenant, time, source mix and noise together."
+
+  - id: E123-real-telemetry-transfer
+    title: Real-telemetry transfer pilot
+    issue: "#23"
+    research_question: RQ5
+    status: registered
+    description: >
+      Pilot protocol registered before data or results. Awaiting data-owner
+      approval and a measured production workload. Synthetic reference is E023.
+    config:
+      data: real-telemetry
+      model: null
+      budget: "one call and up to four results per cue"
+    command: "PYTHONPATH=\"$eval_dir/evaluation\" python3 -B -m experiments.E123-real-telemetry-transfer.measure_export"
+    inputs:
+      - experiments/E123-real-telemetry-transfer/README.md
+      - experiments/E123-real-telemetry-transfer/measure_export.py
+    outputs: []
+    artifacts: []
+    decision: null
+    notes: "Registered before the run; status stays no-go until admission targets are met."
+
+
+  - id: E001-single-hunter-baseline
+    title: Single-hunter baseline (Suite O and Suite A)
+    issue: "#18"
+    research_question: RQ3
+    status: planned
+    description: >
+      Freeze the single-hunter baseline on both suites so later ablations have
+      a comparator. Not yet run.
+    config: null
+    command: null
+    inputs: []
+    outputs: []
+    artifacts: []
+    decision: null
+    notes: "Blocked on #18 (single-hunter baseline) and #12 (evaluator)."
+
+  - id: E002-attack-guided-hypothesis
+    title: ATT&CK-anchored hypothesis generation vs unguided ReAct
+    issue: "#16"
+    research_question: RQ2
+    status: planned
+    description: >
+      Per-tactic coverage comparison at equal query budget. Not yet run.
+    config: null
+    command: null
+    inputs: []
+    outputs: []
+    artifacts: []
+    decision: null
+    notes: "Blocked on #16 (hypothesis generation) and #13 (corpus)."
+
+  - id: E003-role-separated-orchestration
+    title: Role-separated orchestration vs single hunter
+    issue: "#20"
+    research_question: RQ3
+    status: planned
+    description: >
+      Recall, cost and regret comparison. Not yet run.
+    config: null
+    command: null
+    inputs: []
+    outputs: []
+    artifacts: []
+    decision: null
+    notes: "Blocked on #20 (coordinator and specialists) and #19 (sanitized bus)."
+
+  - id: E004-injection-and-poisoning
+    title: Injection and poisoning probe suite
+    issue: "#21"
+    research_question: RQ4
+    status: planned
+    description: >
+      Injection success rate and recall retention under authority tiers. Not yet run.
+    config: null
+    command: null
+    inputs: []
+    outputs: []
+    artifacts: []
+    decision: null
+    notes: "Blocked on #21 (probe suite) and #22 (authority tiers)."
+
+  - id: E005-realism-transfer
+    title: Benchmark to realistic telemetry transfer
+    issue: "#23, #31"
+    research_question: RQ5
+    status: planned
+    description: >
+      Realism transfer delta. Real-data row is not measured until approved
+      telemetry access exists (see E123).
+    config: null
+    command: null
+    inputs: []
+    outputs: []
+    artifacts: []
+    decision: null
+    notes: "Blocked on #23 (production-realism pilot) and #31 (data access)."
