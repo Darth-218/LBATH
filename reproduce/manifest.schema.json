@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Darth-218/LBATH/reproduce/manifest.schema.json",
+  "title": "LBATH reproduction manifest",
+  "description": "Provenance for one published run: its inputs, the code that scored it, the environment, and the hash of the scorecard it must reproduce. Written by `python reproduce/verify.py --record`; do not hand-edit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "experiment_id",
+    "code",
+    "bundle",
+    "ground_truth",
+    "scorecard",
+    "environment",
+    "command"
+  ],
+  "properties": {
+    "manifest_version": {
+      "const": 1,
+      "description": "Version of this manifest format."
+    },
+    "experiment_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Must equal the experiment id inside the run bundle."
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "dirty"],
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Commit the scorecard was produced at, from `git rev-parse HEAD`. A verification at any other commit is a hard failure."
+        },
+        "dirty": {
+          "type": "boolean",
+          "description": "Whether the working tree had uncommitted changes when the scorecard was produced. A dirty tree cannot be reproduced from the commit alone."
+        }
+      },
+      "description": "The repository state that scored the run."
+    },
+    "bundle": {
+      "$ref": "#/$defs/input",
+      "description": "The frozen run bundle that was scored."
+    },
+    "ground_truth": {
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": ["path", "digest"],
+      "additionalProperties": false,
+      "description": "Ground-truth directory. `digest` is the directory digest defined in reproduce/README.md, not a file hash."
+    },
+    "scorecard": {
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": ["sha256"],
+      "additionalProperties": false,
+      "description": "Hash of the canonical scorecard, i.e. the written scorecard with `audit.generated_at` removed. A rerun must reproduce this exact value."
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python", "evaluator_version", "dependencies"],
+      "properties": {
+        "python": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Interpreter that produced the scorecard, as major.minor.micro. A different major.minor is a hard failure; a different micro is a warning."
+        },
+        "evaluator_version": {
+          "type": "string",
+          "description": "Scoring semantics. A mismatch is a hard failure: a different evaluator version may score differently."
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version"],
+            "properties": {
+              "name": { "type": "string" },
+              "version": { "type": "string" }
+            }
+          },
+          "description": "Third-party packages in the scoring path. A mismatch is reported but not fatal."
+        }
+      }
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^python3? reproduce/verify\\.py \\S+$",
+      "description": "The exact command a reviewer runs to reproduce this run. It must name this manifest, which verify.py checks rather than trusting the text."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free-form notes, such as why a run cannot be reproduced in a clean checkout."
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!\\.\\.(?:/|$))(?!.*/\\.\\.(?:/|$))[\\s\\S]+$",
+      "description": "POSIX path relative to the repository root, so a manifest keeps working when the repository is checked out elsewhere. Absolute paths and `..` segments are rejected: a manifest must not be able to name a file outside the repository."
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

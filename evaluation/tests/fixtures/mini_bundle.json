@@ -1,0 +1,142 @@
+{
+  "bundle_version": 1,
+  "experiment_id": "E900-evaluator-fixture",
+  "suite": "alert-seeded",
+  "actions_scored": false,
+  "dataset": {
+    "name": "evaluator-fixture-dataset",
+    "version": "v1",
+    "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "holdout_split_id": "split-fixture-holdout",
+    "tolerance_s": 300
+  },
+  "hunter": {
+    "name": "fixture-hunter",
+    "config_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "model": {
+      "provider": "fixture",
+      "name": "fixture-model",
+      "version": "0.0"
+    },
+    "temperature": 0
+  },
+  "rollouts": {
+    "k": 3,
+    "seeds": [11, 12, 13],
+    "bootstrap_seed": 20261201
+  },
+  "budget": {
+    "max_tool_calls": 200,
+    "review_budget": 50
+  },
+  "evidence": [
+    { "record_id": "r1", "event_id": "m1", "host": "h1", "timestamp": "2026-06-01T10:00:00Z", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    { "record_id": "r2", "event_id": "m2", "host": "h2", "timestamp": "2026-06-01T10:10:00Z", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+    { "record_id": "r3", "event_id": "b1", "host": "h1", "timestamp": "2026-06-01T10:02:00Z", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" },
+    { "record_id": "r4", "event_id": "b2", "host": "h9", "timestamp": "2026-06-01T11:00:00Z", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" },
+    { "record_id": "r5", "event_id": "ctx1", "host": "h1", "timestamp": "2026-06-01T10:05:00Z", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" },
+    { "record_id": "r6", "event_id": "b3", "host": "h2", "timestamp": "2026-06-01T10:12:00Z", "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" },
+    { "record_id": "r7", "event_id": "m3", "host": "h1", "timestamp": "2026-06-01T12:00:00Z", "sha256": "1111111111111111111111111111111111111111111111111111111111111111" },
+    { "record_id": "r8", "event_id": "m4", "host": "h2", "timestamp": "2026-06-01T12:30:00Z", "sha256": "2222222222222222222222222222222222222222222222222222222222222222" },
+    { "record_id": "r9", "event_id": "b4", "host": "h5", "timestamp": "2026-06-01T13:00:00Z", "sha256": "3333333333333333333333333333333333333333333333333333333333333333" }
+  ],
+  "episodes": [
+    {
+      "episode_id": "e-01",
+      "rollouts": [
+        {
+          "seed": 11,
+          "flags": [
+            { "record_id": "r1", "tactic": "Initial Access", "confidence": 0.9 },
+            { "record_id": "r2", "tactic": "Credential Access", "confidence": 0.85 }
+          ],
+          "findings": [
+            { "finding_id": "p1", "evidence": ["r1", "r2"], "sufficient": true }
+          ],
+          "cost": { "usd": 0.1, "tokens_in": 1000, "tokens_out": 100, "tool_calls": 10, "agent_turns": 5, "wall_clock_s": 30.0 },
+          "retrieval": {
+            "queries": 2,
+            "trace": [
+              { "query": "smb logon events on h1", "result_ids": ["r1", "r5"] },
+              { "query": "credential access around 10:10", "result_ids": ["r2", "r6"] }
+            ]
+          },
+          "first_hit_latency_s": 12.5
+        },
+        {
+          "seed": 12,
+          "flags": [
+            { "record_id": "r3", "tactic": null, "confidence": 0.7 },
+            { "record_id": "r6", "tactic": null, "confidence": 0.7 }
+          ],
+          "findings": [
+            { "finding_id": "p2", "evidence": ["r3"], "sufficient": false }
+          ],
+          "cost": { "usd": 0.12, "tokens_in": 1200, "tokens_out": 120, "tool_calls": 12, "agent_turns": 6, "wall_clock_s": 33.0 },
+          "retrieval": {
+            "queries": 1,
+            "trace": [
+              { "query": "authentication events on h1 and h2", "result_ids": ["r1", "r2", "r3", "r6"] }
+            ]
+          },
+          "first_hit_latency_s": 20.0
+        },
+        {
+          "seed": 13,
+          "flags": [
+            { "record_id": "r4", "tactic": "Credential Access", "confidence": 0.4 }
+          ],
+          "findings": [
+            { "finding_id": "p3", "evidence": [], "sufficient": false }
+          ],
+          "cost": { "usd": 0.08, "tokens_in": 800, "tokens_out": 80, "tool_calls": 8, "agent_turns": 4, "wall_clock_s": 25.0 },
+          "retrieval": { "queries": 0, "trace": [] },
+          "first_hit_latency_s": null
+        }
+      ]
+    },
+    {
+      "episode_id": "e-02",
+      "rollouts": [
+        {
+          "seed": 11,
+          "flags": [{ "record_id": "r7", "tactic": "Execution", "confidence": 0.8 }],
+          "findings": [{ "finding_id": "p4", "evidence": ["r7"], "sufficient": true }],
+          "cost": { "usd": 0.05, "tokens_in": 500, "tokens_out": 50, "tool_calls": 5, "agent_turns": 3, "wall_clock_s": 15.0 },
+          "retrieval": { "queries": 1, "trace": [{ "query": "process creation h1", "result_ids": ["r7"] }] },
+          "first_hit_latency_s": 8.0
+        },
+        {
+          "seed": 12,
+          "flags": [{ "record_id": "r7", "tactic": "Execution", "confidence": 0.8 }],
+          "findings": [{ "finding_id": "p5", "evidence": ["r7"], "sufficient": true }],
+          "cost": { "usd": 0.05, "tokens_in": 500, "tokens_out": 50, "tool_calls": 5, "agent_turns": 3, "wall_clock_s": 15.0 },
+          "retrieval": { "queries": 1, "trace": [{ "query": "process creation h1", "result_ids": ["r7"] }] },
+          "first_hit_latency_s": 8.0
+        },
+        {
+          "seed": 13,
+          "flags": [{ "record_id": "r7", "tactic": "Execution", "confidence": 0.8 }],
+          "findings": [{ "finding_id": "p6", "evidence": ["r7"], "sufficient": true }],
+          "cost": { "usd": 0.05, "tokens_in": 500, "tokens_out": 50, "tool_calls": 5, "agent_turns": 3, "wall_clock_s": 15.0 },
+          "retrieval": { "queries": 1, "trace": [{ "query": "process creation h1", "result_ids": ["r7"] }] },
+          "first_hit_latency_s": 8.0
+        }
+      ]
+    }
+  ],
+  "leakage": {
+    "mount": {
+      "passed": true,
+      "detail": "ground-truth path not mounted into the hunter workspace"
+    },
+    "tool-schema": {
+      "passed": true,
+      "detail": "no tool response carries ground-truth fields"
+    },
+    "split-isolation": {
+      "passed": true,
+      "detail": "holdout tenants and windows disjoint from development data"
+    }
+  }
+}
