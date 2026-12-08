@@ -32,9 +32,17 @@ version they were scored under and are never pooled with a different one.
 - `regret` is `number | null`, and `actions_scored: false` forces it to `null` in both the
   aggregate and every rollout. A read-only hunter therefore cannot report `0`, which would read as
   optimal decision-making.
-- `rollouts.k >= 3` and `seeds` is `minItems: 3` — single-rollout results cannot be represented.
-- `leakage_checks` is `minItems: 3` and names are constrained to the four defined checks.
-- `aggregate.passed` is only meaningful with `failed_bars`, so a failing run always says why.
+- `rollouts.k >= 3`, `seeds` is `minItems: 3` with `uniqueItems`, and every episode's
+  `rollout_scores` and `per_rollout_metrics` are `minItems: 3` — single-rollout results cannot be
+  represented. The equalities JSON Schema cannot express (`len(seeds) == k`, one rollout entry per
+  seed per episode) are enforced by the evaluator and stated in `paper/method.md` §5.
+- `leakage_checks` is exactly four entries — one of each of `mount`, `trace-grep`, `tool-schema`,
+  `split-isolation` — in both the audit block and every rollout. A missing check cannot validate.
+- `aggregate.passed: false` requires a non-empty `failed_bars`, so a failing run always says which
+  bar it missed.
+- RQ4's robustness metrics live in the optional `aggregate.injection` block (`paper/method.md`
+  §3.7), so an injection claim carries its probe set, both recall intervals, and the pre-registered
+  tolerance instead of being unverifiable prose.
 
 ## Validating
 
@@ -47,4 +55,10 @@ jsonschema.Draft202012Validator.check_schema(schema)
 jsonschema.validate(doc, schema)
 print('ok')
 "
+
+# the same check plus one negative case per invariant the schema enforces
+python -m unittest discover -s artifacts/scorecard-v1 -t artifacts/scorecard-v1
 ```
+
+The tests are the answer to "is this invariant enforced or merely written down": each one mutates
+the fixture into the shape the invariant forbids and asserts validation now fails.

@@ -175,8 +175,8 @@
       "regret": null
     },
     "per_tactic_recall": [
-      { "tactic": "Credential Access", "steps_total": 1, "steps_covered": 1, "recall": 0.6666666666666666 },
-      { "tactic": "Initial Access", "steps_total": 1, "steps_covered": 1, "recall": 0.6666666666666666 }
+      { "tactic": "Credential Access", "steps_total": 1, "steps_covered": 1, "recall": 1.0 },
+      { "tactic": "Initial Access", "steps_total": 1, "steps_covered": 1, "recall": 1.0 }
     ],
     "score": 0.669753086419753,
     "passed": false,
