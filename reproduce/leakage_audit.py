@@ -20,9 +20,11 @@ Checks:
   parses as the same episode with the same `episode_id`. If git cannot answer,
   the check fails closed: "cannot tell" is not "safe". The synthetic fixture under
   `evaluation/tests/fixtures/` is the only path `--allow-tracked` accepts.
-* `label-pairing` -- no scanned line names a ground-truth tactic together with
-  an event or step id from that same step. Publishing `<event-id> -> <tactic>`
-  is a leak; the tactic name on its own is not.
+ * `label-pairing` -- no ground-truth tactic appears within
+  `PAIRING_WINDOW_LINES` of an event or step id from that same step. Publishing
+  `<event-id> -> <tactic>` is a leak, including a pretty-printed JSON object that
+  keeps `tactic` and `event_ids` on separate lines; the tactic name on its own,
+  or far from any of its ids, is not.
 * `scan-coverage` -- every candidate publication file was actually read. A file
   over `--max-bytes` is reported and fails the gate rather than being skipped,
   because a silently skipped CSV is exactly where a leak survives.
@@ -48,7 +50,11 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-DEFAULT_TARGETS = ("paper", "results", "artifacts", "reproduce", "README.md")
+DEFAULT_TARGETS = ("paper", "results", "experiments", "artifacts", "reproduce", "README.md")
+# A pairing is a tactic and an id from that same step close enough to be read as
+# a label, not just on the same line: a re-serialized JSON object puts `tactic`
+# and `event_ids` up to a couple of lines apart.
+PAIRING_WINDOW_LINES = 3
 # Every surface a result is published on, not just Markdown: #12 asks for CSV
 # results and the paper is typeset from LaTeX.
 TEXT_SUFFIXES = {
@@ -339,27 +345,44 @@ def check_label_pairing(
             identifiers.discard("")
             steps.append((tactic, [_identifier_pattern(value) for value in sorted(identifiers)]))
 
+    tactics = sorted({tactic for tactic, _ in steps})
     for path in files:
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
         lowered = text.lower()
-        if not any(tactic in lowered for tactic, _ in steps):
+        if not any(tactic in lowered for tactic in tactics):
             continue
-        for number, line in enumerate(text.splitlines(), start=1):
+
+        lines = text.splitlines()
+        tactic_at: dict[str, list[int]] = {tactic: [] for tactic in tactics}
+        id_at: dict[str, list[int]] = {tactic: [] for tactic in tactics}
+        for number, line in enumerate(lines, start=1):
             line_lower = line.lower()
             for tactic, patterns in steps:
-                if tactic not in line_lower:
+                if tactic in line_lower:
+                    tactic_at[tactic].append(number)
+                if any(pattern.search(line) for pattern in patterns):
+                    id_at[tactic].append(number)
+
+        reported: set[tuple[int, str]] = set()
+        for tactic in tactics:
+            for tactic_line in tactic_at[tactic]:
+                near = [
+                    number
+                    for number in id_at[tactic]
+                    if abs(number - tactic_line) <= PAIRING_WINDOW_LINES
+                ]
+                if not near or (min(near), tactic) in reported:
                     continue
-                if not any(pattern.search(line) for pattern in patterns):
-                    continue
+                reported.add((min(near), tactic))
                 attribute = path.relative_to(REPO_ROOT) if REPO_ROOT in path.parents else path
-                excerpt = line.strip()
+                excerpt = lines[min(near) - 1].strip()
                 if len(excerpt) > 70:
                     excerpt = excerpt[:67] + "..."
                 hits.append(
-                    f"{attribute}:{number} pairs a step id/event with '{tactic}': {excerpt!r}"
+                    f"{attribute}:{min(near)} pairs a step id/event with '{tactic}': {excerpt!r}"
                 )
 
     if hits:

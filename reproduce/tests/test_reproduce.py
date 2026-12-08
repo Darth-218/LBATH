@@ -312,6 +312,36 @@ class GroundTruthCoverageTest(unittest.TestCase):
         self.assertIn("synthetic", result["detail"])
 
 
+class VerifyRobustnessTest(unittest.TestCase):
+    """Finding 8: the CLI prints a clean FAIL, never a traceback."""
+
+    def test_a_scorecard_error_is_a_fail_not_a_traceback(self) -> None:
+        def broken(*args, **kwargs):
+            raise verify.ScorecardError("schema drift")
+
+        original = verify.build_scorecard
+        verify.build_scorecard = broken
+        try:
+            code = quiet(verify.main, [str(FIXTURE_MANIFEST)])
+        finally:
+            verify.build_scorecard = original
+
+        self.assertEqual(code, 1)
+
+    def test_unreadable_ground_truth_is_a_fail_not_a_traceback(self) -> None:
+        def broken(*args, **kwargs):
+            raise json.JSONDecodeError("bad json", "<gt>", 0)
+
+        original = verify.load_ground_truth
+        verify.load_ground_truth = broken
+        try:
+            code = quiet(verify.main, [str(FIXTURE_MANIFEST)])
+        finally:
+            verify.load_ground_truth = original
+
+        self.assertEqual(code, 1)
+
+
 class PublicationFormatTest(unittest.TestCase):
     """Finding 5: the surfaces a paper is actually published in are scanned."""
 
@@ -329,6 +359,41 @@ class PublicationFormatTest(unittest.TestCase):
         self.assertEqual({path.suffix for path in files}, {".csv", ".tex"})
         self.assertFalse(result["passed"], result["detail"])
         self.assertIn("results.csv:2", result["detail"])
+
+    def test_detects_a_pretty_printed_pairing(self) -> None:
+        # Finding 7: a re-serialized GT object keeps `tactic` and `event_ids` on
+        # separate lines, which a strictly line-local scan would miss.
+        with tempfile.TemporaryDirectory() as root:
+            leak = Path(root) / "appendix.json"
+            leak.write_text(
+                json.dumps({"tactic": "Initial Access", "event_ids": ["m1"]}, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            files, _ = leakage_audit.iter_text_files([Path(root)], excluded=[])
+
+            result = leakage_audit.check_label_pairing(
+                leakage_audit.load_ground_truth(FIXTURE_GT), files
+            )
+
+        self.assertFalse(result["passed"], result["detail"])
+        self.assertIn("appendix.json", result["detail"])
+
+    def test_mentions_far_apart_are_not_a_pairing(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            clean = Path(root) / "notes.md"
+            clean.write_text(
+                "We score Initial Access.\n" + "\n" * 20 + "The event m1 was observed.\n",
+                encoding="utf-8",
+            )
+
+            result = leakage_audit.check_label_pairing(
+                leakage_audit.load_ground_truth(FIXTURE_GT), [clean]
+            )
+
+        self.assertTrue(result["passed"], result["detail"])
+
+    def test_default_targets_cover_the_experiment_surface(self) -> None:
+        self.assertIn("experiments", leakage_audit.DEFAULT_TARGETS)
 
     def test_oversized_files_are_reported_not_silently_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as root:
