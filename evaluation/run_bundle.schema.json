@@ -112,7 +112,30 @@
         "properties": {
           "record_id": { "type": "string", "minLength": 1 },
           "event_id": { "type": "string", "minLength": 1 },
-          "host": { "type": ["string", "null"] },
+                "host": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "platform": {
+        "enum": [
+          "windows",
+          "linux",
+          "cloud",
+          "network"
+        ],
+        "description": "Telemetry family platform. Evidence, not a label: a hunter needs to know what kind of event it is reading."
+      },
+      "source": {
+        "type": "string",
+        "description": "Telemetry source family (for example sysmon or cloudtrail), so a hunter can interpret the record."
+      },
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Plain-language description of the record. Never a tactic, technique, or role."
+      },
           "timestamp": { "type": ["string", "null"], "format": "date-time" },
           "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
         }

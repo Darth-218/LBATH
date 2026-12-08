@@ -5,20 +5,29 @@
 
 Writes:
 
-    <out>/seed.json                  hunter-visible: records + episode id, no labels
+    <out>/seed.json                  hunter-visible: records + an opaque episode
+                                     id, no labels and no dataset pointers
     <out>/hidden/<episode-id>.json   hidden ground truth, the directory named in
                                      #14's harness and never given to the hunter
 
-`seed.json` carries the `dataset` ref and bundle-shaped `evidence` items, so
-#14's harness (#10/#11) only has to add hunter outputs, budget, and costs; it
-does not have to know the corpus layout. The seed is checked against
-`evaluation/run_bundle.schema.json`, and the hidden file against the shape
-`evaluation/lbath_eval/bundle.py` loads.
+`seed.json` carries bundle-shaped `evidence` items and an opaque `episode_id`, so
+it can be handed to a hunter as-is. It deliberately carries no `dataset` ref and
+no `scenario_id`: the dataset digest resolves through the committed manifest to
+this scenario's tactics and split, and the scenario id names the tactic path.
+#14's harness adds `bundle_dataset(...)` and the leakage attestations after the
+run; the hunter never sees either.
+
+Both halves are validated on the way out: every evidence item against
+`evaluation/run_bundle.schema.json`, the hidden file against the shape
+`evaluation/lbath_eval/bundle.py` loads, and the seed against the label rules
+(`model.seed_label_leaks`, `model.tool_schema_attestation`). Writing hidden
+ground truth inside the repository is refused unless git ignores it.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,6 +36,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from corpus import model
+
+REPO_ROOT = model.ROOT.parent
 
 
 def evidence_item_validator() -> Draft202012Validator:
@@ -75,9 +86,9 @@ def ground_truth_validator() -> Draft202012Validator:
     )
 
 
-def materialize(scenario: dict, manifest: dict) -> tuple[dict, dict]:
-    """Return `(seed, ground_truth)` after validating both halves."""
-    seed = model.scenario_seed(scenario, manifest)
+def materialize(scenario: dict) -> tuple[dict, dict]:
+    """Return `(seed, ground_truth)` after validating both halves and the gate."""
+    seed = model.scenario_seed(scenario)
     truth = model.ground_truth(scenario)
 
     validator = evidence_item_validator()
@@ -105,7 +116,40 @@ def materialize(scenario: dict, manifest: dict) -> tuple[dict, dict]:
             f"{scenario['scenario_id']}: ground-truth events {leaked} have no "
             "record in the seed, so they could never be scored"
         )
+
+    schema_check = model.tool_schema_attestation(seed)
+    if not schema_check["passed"]:
+        raise model.CorpusError(f"{scenario['scenario_id']}: {schema_check['detail']}")
+    leaks = model.seed_label_leaks(seed, scenario)
+    if leaks:
+        raise model.CorpusError(
+            f"{scenario['scenario_id']}: the seed leaks a label: {'; '.join(leaks[:3])}"
+        )
     return seed, truth
+
+
+def _gitignored(path: Path) -> bool | None:
+    """Whether git ignores `path`; None when git cannot say.
+
+    The path usually does not exist yet, and git only applies a `dir/` pattern
+    when it knows the candidate is a directory -- so both spellings are asked.
+    """
+    answered = False
+    for candidate in (str(path), str(path) + "/"):
+        try:
+            completed = subprocess.run(
+                ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", candidate],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError:
+            return None
+        if completed.returncode == 0:
+            return True
+        if completed.returncode == 1:
+            answered = True
+    return False if answered else None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -124,15 +168,33 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    seed, truth = materialize(scenarios[args.scenario_id], manifest)
     out = Path(args.out)
+    hidden_dir = (out / "hidden").resolve()
+    if hidden_dir == REPO_ROOT or REPO_ROOT in hidden_dir.parents:
+        ignored = _gitignored(hidden_dir)
+        if ignored is not True:
+            print(
+                f"corpus: refusing to write hidden ground truth to {hidden_dir}: it "
+                "is inside the repository and "
+                + ("git cannot confirm it is ignored" if ignored is None else "not git-ignored")
+                + ". Use --out outside the repository, or add the directory to "
+                ".gitignore.",
+                file=sys.stderr,
+            )
+            return 1
+
+    seed, truth = materialize(scenarios[args.scenario_id])
     (out / "hidden").mkdir(parents=True, exist_ok=True)
     seed_path = out / "seed.json"
     truth_path = out / "hidden" / f"{seed['episode_id']}.json"
     seed_path.write_text(json.dumps(seed, indent=2) + "\n", encoding="utf-8")
     truth_path.write_text(json.dumps(truth, indent=2) + "\n", encoding="utf-8")
-    print(f"corpus: wrote {seed_path}")
+    print(f"corpus: wrote {seed_path} (episode {seed['episode_id']})")
     print(f"corpus: wrote {truth_path} (hidden argument for #14's harness)")
+    print(
+        f"corpus: mapping (hidden side only): {seed['episode_id']} = "
+        f"{args.scenario_id}, dataset digest {manifest['manifest_sha256']}"
+    )
     return 0
 
 

@@ -8,6 +8,7 @@ this a *regression* corpus and not just a folder of JSON.
 """
 from __future__ import annotations
 
+import copy
 import json
 import subprocess
 import sys
@@ -38,15 +39,17 @@ FORBIDDEN_SEED_KEYS = {
 
 
 def _keys(value: object) -> set[str]:
-    found: set[str] = set()
+    return model.seed_keys(value)
+
+
+def _values(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
     if isinstance(value, dict):
-        for key, item in value.items():
-            found.add(key)
-            found |= _keys(item)
-    elif isinstance(value, list):
-        for item in value:
-            found |= _keys(item)
-    return found
+        return [found for item in value.values() for found in _values(item)]
+    if isinstance(value, list):
+        return [found for item in value for found in _values(item)]
+    return []
 
 
 def _overlap(left: dict, right: dict) -> bool:
@@ -61,7 +64,28 @@ def _overlap(left: dict, right: dict) -> bool:
     )
 
 
-def _bundle_from_seed(seed: dict, truth: dict) -> dict:
+def _attestations(seed: dict, scenarios: list[dict]) -> list[dict]:
+    """Leakage attestations for a run bundle, computed wherever possible.
+
+    `tool-schema` and `split-isolation` are computed from the seed and the
+    corpus. `mount` cannot be computed from either -- it is a harness fact about
+    what was mounted into the hunter's workspace -- so it is supplied here and
+    labelled as fixture data rather than dressed up as a check.
+    """
+    return [
+        {
+            "name": "mount",
+            "passed": True,
+            "detail": "fixture: this test never mounts hidden ground truth anywhere",
+        },
+        model.tool_schema_attestation(seed),
+        model.split_isolation_attestation(scenarios),
+    ]
+
+
+def _bundle_from_seed(
+    seed: dict, truth: dict, dataset: dict, scenarios: list[dict]
+) -> dict:
     """A synthetic hunter output over a corpus seed: exact flags + one false positive."""
     tactic_of = {
         event_id: step["tactic"]
@@ -118,7 +142,7 @@ def _bundle_from_seed(seed: dict, truth: dict) -> dict:
         "experiment_id": "E901-corpus-fixture",
         "suite": seed["suite"][0],
         "actions_scored": False,
-        "dataset": seed["dataset"],
+        "dataset": dataset,
         "hunter": {
             "name": "corpus-fixture-hunter",
             "config_sha256": "c" * 64,
@@ -130,12 +154,8 @@ def _bundle_from_seed(seed: dict, truth: dict) -> dict:
         "evidence": seed["evidence"],
         "episodes": [{"episode_id": seed["episode_id"], "rollouts": rollouts}],
         "leakage": {
-            "mount": {"passed": True, "detail": "hidden ground truth not mounted"},
-            "tool-schema": {"passed": True, "detail": "no tool exposes labels"},
-            "split-isolation": {
-                "passed": True,
-                "detail": "holdout tenants and windows disjoint from dev",
-            },
+            check["name"]: {"passed": check["passed"], "detail": check["detail"]}
+            for check in _attestations(seed, scenarios)
         },
     }
 
@@ -165,7 +185,7 @@ class CorpusTest(unittest.TestCase):
             self.assertTrue(provenance["references"])
             self.assertTrue(provenance["method"].strip())
             self.assertFalse(
-                materializer.materialize(scenario, self.manifest)[0].get("split"),
+                materializer.materialize(scenario)[0].get("split"),
                 f"{scenario['scenario_id']}: the seed must not carry a split label",
             )
 
@@ -222,26 +242,139 @@ class CorpusTest(unittest.TestCase):
 
     def test_seed_carries_no_labels(self) -> None:
         for scenario in self.scenarios:
-            seed, truth = materializer.materialize(scenario, self.manifest)
-            forbidden = FORBIDDEN_SEED_KEYS & _keys(seed)
+            seed, truth = materializer.materialize(scenario)
+            forbidden = FORBIDDEN_SEED_KEYS & model.seed_keys(seed)
             self.assertFalse(
                 forbidden, f"{scenario['scenario_id']}: seed exposes {sorted(forbidden)}"
             )
-            self.assertNotIn(
-                "split", seed["dataset"],
-                "the split id is named explicitly, never as a bare classification",
-            )
             self.assertTrue(truth["malicious_event_ids"])
+
+    def test_seed_carries_no_label_values(self) -> None:
+        # Finding B1: the key-only test cannot see a descriptive id or a split id
+        # sitting in a value.
+        for scenario in self.scenarios:
+            seed, _ = materializer.materialize(scenario)
+            self.assertEqual(
+                model.seed_label_leaks(seed, scenario),
+                [],
+                f"{scenario['scenario_id']}: a label appears in a seed value",
+            )
+
+    def test_episode_ids_are_opaque(self) -> None:
+        for scenario in self.scenarios:
+            seed, truth = materializer.materialize(scenario)
+            self.assertRegex(seed["episode_id"], r"^ep-[0-9a-f]{16}$")
+            self.assertNotIn(scenario["scenario_id"], seed["episode_id"])
+            self.assertEqual(truth["episode_id"], seed["episode_id"])
+
+    def test_seed_has_no_dataset_or_scenario_pointer(self) -> None:
+        # Finding B1/B2: a manifest digest resolves to this scenario's tactics and
+        # split, and the scenario id names the tactic path. Neither is seed-side.
+        split_ids = set(model.SPLITS.values())
+        for scenario in self.scenarios:
+            seed, _ = materializer.materialize(scenario)
+            self.assertNotIn("dataset", seed)
+            self.assertNotIn("scenario_id", seed)
+            values = [
+                value.lower()
+                for value in _values(seed)
+            ]
+            self.assertFalse(
+                [value for value in values if any(s.lower() in value for s in split_ids)],
+                f"{scenario['scenario_id']}: the seed names a split",
+            )
+
+    def test_the_harness_adds_the_dataset_ref_and_split(self) -> None:
+        for scenario in self.scenarios:
+            dataset = model.bundle_dataset(scenario, self.manifest)
+            self.assertEqual(dataset["holdout_split_id"], model.SPLITS[scenario["split"]])
+            self.assertEqual(dataset["manifest_sha256"], self.manifest["manifest_sha256"])
+            self.assertNotIn("holdout_split_id", materializer.materialize(scenario)[0])
+
+    def test_leakage_attestations_are_computed_not_asserted(self) -> None:
+        # Finding B3: poisoning the seed must move the attestation.
+        seed, _ = materializer.materialize(self.by_id["S-01-windows-phishing-to-lsass"])
+        clean = {check["name"]: check for check in _attestations(seed, self.scenarios)}
+        self.assertTrue(all(check["passed"] for check in clean.values()))
+
+        poisoned = copy.deepcopy(seed)
+        poisoned["evidence"][0]["tactic"] = "Initial Access"
+        poisoned["scenario_id"] = "S-01-windows-phishing-to-lsass"
+        dirty = {check["name"]: check for check in _attestations(poisoned, self.scenarios)}
+
+        self.assertFalse(dirty["tool-schema"]["passed"], dirty["tool-schema"]["detail"])
+
+    def test_split_isolation_is_computed_from_the_corpus(self) -> None:
+        blended = copy.deepcopy(self.scenarios)
+        dev_tenant = next(s for s in blended if s["split"] == "dev")["tenant"]["id"]
+        next(s for s in blended if s["split"] == "holdout")["tenant"]["id"] = dev_tenant
+
+        result = model.split_isolation_attestation(blended)
+
+        self.assertFalse(result["passed"], result["detail"])
+
+    def test_seed_evidence_can_support_a_hunt(self) -> None:
+        # Finding N1: without a summary/source/platform the seed is not evidence.
+        for scenario in self.scenarios:
+            seed, _ = materializer.materialize(scenario)
+            for item in seed["evidence"]:
+                for field in ("summary", "source", "platform", "host", "timestamp"):
+                    self.assertIn(field, item)
+                    self.assertTrue(item[field])
+
+    def test_structural_checks_catch_drift_the_manifest_would_miss(self) -> None:
+        scenario = self.by_id["S-01-windows-phishing-to-lsass"]
+
+        def problems(mutate) -> str:
+            broken = copy.deepcopy(scenario)
+            mutate(broken)
+            return "\n".join(model.check_scenarios([broken]))
+
+        def duplicate_step_id(broken: dict) -> None:
+            broken["steps"][1]["step_id"] = broken["steps"][0]["step_id"]
+
+        def cross_family_source(broken: dict) -> None:
+            broken["events"][0]["source"] = "auditd"
+
+        def step_platform_drift(broken: dict) -> None:
+            broken["steps"][0]["platform"] = "cloud"
+
+        def shared_context(broken: dict) -> None:
+            broken["steps"][1]["context_event_ids"] = list(broken["steps"][0]["context_event_ids"])
+
+        self.assertIn("step ids must be unique", problems(duplicate_step_id))
+        self.assertIn("family", problems(cross_family_source))
+        self.assertIn("step but event", problems(step_platform_drift))
+        self.assertIn("context event", problems(shared_context))
+
+    def test_both_tactics_are_required_in_both_splits(self) -> None:
+        scenarios = copy.deepcopy(self.scenarios)
+        for scenario in scenarios:
+            if scenario["split"] == "holdout":
+                scenario["steps"] = [
+                    step for step in scenario["steps"] if step["tactic"] != "Credential Access"
+                ]
+
+        problems = "\n".join(model.check_scenarios(scenarios))
+
+        self.assertIn("holdout: no Credential Access step", problems)
+
+    def test_hidden_output_must_be_git_ignored(self) -> None:
+        # Finding N4: `--out corpus` used to be able to write unignored ground truth.
+        self.assertIs(materializer._gitignored(model.ROOT / "hidden"), True)
+        self.assertIs(materializer._gitignored(model.ROOT / "reports"), False)
 
     def test_corpus_scores_with_the_evaluator(self) -> None:
         scenario = self.by_id["S-01-windows-phishing-to-lsass"]
-        seed, truth = materializer.materialize(scenario, self.manifest)
+        seed, truth = materializer.materialize(scenario)
+        dataset = model.bundle_dataset(scenario, self.manifest)
         with tempfile.TemporaryDirectory() as raw:
             work = Path(raw)
             hidden = work / "hidden"
             hidden.mkdir()
             (work / "bundle.json").write_text(
-                json.dumps(_bundle_from_seed(seed, truth)), encoding="utf-8"
+                json.dumps(_bundle_from_seed(seed, truth, dataset, self.scenarios)),
+                encoding="utf-8",
             )
             (hidden / f"{seed['episode_id']}.json").write_text(
                 json.dumps(truth), encoding="utf-8"

@@ -40,6 +40,17 @@ SOURCE = {
 }
 
 
+# Each telemetry family belongs to exactly one platform family (#8's adapters map
+# a source to normalized fields; a source spanning two platforms would need two).
+SOURCE_PLATFORMS = {
+    "windows-event-log": "windows",
+    "sysmon": "windows",
+    "auditd": "linux",
+    "cloudtrail": "cloud",
+    "zeek": "network",
+}
+
+
 class CorpusError(ValueError):
     """The corpus, its manifest, or a scenario is unusable."""
 
@@ -66,10 +77,14 @@ def scenario_sha256(scenario: dict) -> str:
     return sha256_text(canonical(scenario))
 
 
-def record_sha256(scenario_id: str, event: dict) -> str:
-    """Integrity hash of one frozen evidence record, as a bundle would carry it."""
+def record_sha256(episode: str, event: dict) -> str:
+    """Integrity hash of one frozen evidence record, as a bundle would carry it.
+
+    Keyed by the opaque episode id, never the descriptive scenario id: the
+    hunter-visible side must not be a function of names that encode the answer.
+    """
     frozen = {
-        "scenario_id": scenario_id,
+        "scenario_id": episode,
         "record": {
             key: event[key]
             for key in ("event_id", "platform", "source", "host", "timestamp", "summary")
@@ -158,6 +173,10 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
         if len(events) != len(scenario["events"]):
             problems.append(f"{where}: event ids must be unique")
             continue
+        step_ids = [step["step_id"] for step in scenario["steps"]]
+        if len(set(step_ids)) != len(step_ids):
+            problems.append(f"{where}: step ids must be unique")
+
         seen: dict[str, str] = {}
         for step in scenario["steps"]:
             for event_id in step["event_ids"]:
@@ -168,6 +187,12 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
                         "must be disjoint across steps"
                     )
                 seen[event_id] = step["step_id"]
+                event = events.get(event_id)
+                if event is not None and event["platform"] != step["platform"]:
+                    problems.append(
+                        f"{where}: step {step['step_id']!r} is a {step['platform']} "
+                        f"step but event {event_id!r} is {event['platform']}"
+                    )
 
         for event in scenario["events"]:
             moment = _parse_time(event["timestamp"])
@@ -181,6 +206,13 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
                     f"{where}: event {event['event_id']!r} has platform "
                     f"{event['platform']!r} that the scenario does not declare"
                 )
+            expected_platform = SOURCE_PLATFORMS.get(event["source"])
+            if expected_platform != event["platform"]:
+                problems.append(
+                    f"{where}: event {event['event_id']!r} has source "
+                    f"{event['source']!r} ({expected_platform} family) but platform "
+                    f"{event['platform']!r}"
+                )
 
         malicious = {e["event_id"] for e in scenario["events"] if e["role"] == "malicious"}
         if malicious != set(seen):
@@ -193,6 +225,7 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
 
         context = {e["event_id"] for e in scenario["events"] if e["role"] == "context"}
         referenced: set[str] = set()
+        context_owner: dict[str, str] = {}
         for step in scenario["steps"]:
             for event_id in step.get("context_event_ids") or []:
                 if event_id not in events:
@@ -205,6 +238,13 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
                         f"{where}: step {step['step_id']!r} cites {event_id!r} as "
                         f"context but it is {events[event_id]['role']!r}"
                     )
+                if event_id in context_owner and context_owner[event_id] != step["step_id"]:
+                    problems.append(
+                        f"{where}: context event {event_id!r} is cited by steps "
+                        f"{context_owner[event_id]!r} and {step['step_id']!r}; a "
+                        "context flag must credit exactly one step"
+                    )
+                context_owner.setdefault(event_id, step["step_id"])
                 referenced.add(event_id)
         unused = sorted(context - referenced)
         if unused:
@@ -235,10 +275,18 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
                     "disjoint"
                 )
 
-    tactics = {step["tactic"] for scenario in scenarios for step in scenario["steps"]}
-    for required in ("Initial Access", "Credential Access"):
-        if required not in tactics:
-            problems.append(f"the corpus must include at least one {required} step")
+    # Both tactics must appear in *both* splits, which is what the paper's
+    # tactic-coverage table and README claim. A corpus-wide check would pass with
+    # both tactics in dev only.
+    for split, members in by_split.items():
+        split_tactics = {
+            step["tactic"] for scenario in members for step in scenario["steps"]
+        }
+        for required in ("Initial Access", "Credential Access"):
+            if required not in split_tactics:
+                problems.append(
+                    f"{split}: no {required} step; both splits must carry both tactics"
+                )
     platforms = {event["platform"] for scenario in scenarios for event in scenario["events"]}
     for platform in ("windows", "linux", "cloud", "network"):
         if platform not in platforms:
@@ -248,11 +296,23 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
 
 
 def episode_id(scenario: dict) -> str:
-    """One scenario is one episode; the id is the scenario id."""
-    return scenario["scenario_id"]
+    """An opaque, stable episode id: the content digest, never the descriptive id.
+
+    `S-01-windows-phishing-to-lsass` names the tactic path it is testing, so it is
+    never hunter-visible. The digest depends only on the scenario content, so the
+    same scenario always materializes to the same episode and ground-truth file.
+    """
+    return f"ep-{scenario_sha256(scenario)[:16]}"
 
 
-def dataset_ref(scenario: dict, manifest: dict) -> dict:
+def bundle_dataset(scenario: dict, manifest: dict) -> dict:
+    """The `dataset` ref a *harness* attaches when assembling a run bundle.
+
+    Deliberately not part of the seed: `manifest_sha256` resolves, through the
+    committed manifest, to this scenario's tactics and split, and
+    `holdout_split_id` is a split classification. Both are evaluation-side facts
+    the hunter never needs, so #14's harness adds them after the run.
+    """
     return {
         "name": manifest["dataset"]["name"],
         "version": manifest["dataset"]["version"],
@@ -263,27 +323,149 @@ def dataset_ref(scenario: dict, manifest: dict) -> dict:
 
 
 def evidence_items(scenario: dict) -> list[dict]:
-    """The hunter-visible records, shaped as bundle `evidence` items."""
+    """The hunter-visible records, shaped as bundle `evidence` items.
+
+    Carries what a hunt needs to reason about a record -- platform family, source,
+    host, time, and a plain-language summary -- and nothing that says whether it
+    is malicious or what it is worth. `summary` is the authored description, not
+    the tactic: it never contains a label string (checked by `seed_label_leaks`).
+    """
+    episode = episode_id(scenario)
     return [
         {
             "record_id": event["event_id"],
             "event_id": event["event_id"],
+            "platform": event["platform"],
+            "source": event["source"],
             "host": event["host"],
             "timestamp": event["timestamp"],
-            "sha256": record_sha256(scenario["scenario_id"], event),
+            "summary": event["summary"],
+            "sha256": record_sha256(episode, event),
         }
         for event in scenario["events"]
     ]
 
 
-def scenario_seed(scenario: dict, manifest: dict) -> dict:
-    """Everything a run may see: records and episode ids, no labels at all."""
+def _string_values(value: Any) -> Iterable[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _string_values(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _string_values(item)
+
+
+def seed_keys(value: Any) -> set[str]:
+    """Every key anywhere in a seed, at any depth."""
+    found: set[str] = set()
+    if isinstance(value, dict):
+        for key, item in value.items():
+            found.add(key)
+            found |= seed_keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            found |= seed_keys(item)
+    return found
+
+
+LABEL_KEYS = frozenset(
+    {
+        "tactic",
+        "technique",
+        "role",
+        "steps",
+        "step_id",
+        "malicious",
+        "malicious_event_ids",
+        "split",
+        "scenario_id",
+        "title",
+    }
+)
+
+
+def label_values(scenario: dict) -> set[str]:
+    """Every hunter-visible string must be free of these values.
+
+    Ids and names of the scenario and its techniques, the tactic labels, and the
+    split id: anything whose appearance in the seed would classify the episode.
+    """
+    values = {scenario["scenario_id"], scenario["title"], *SPLITS.values()}
+    for step in scenario["steps"]:
+        values.add(step["tactic"])
+        values.add(step["technique"]["id"])
+        values.add(step["technique"]["name"])
+    return {value.strip() for value in values if value and value.strip()}
+
+
+def seed_label_leaks(seed: dict, scenario: dict) -> list[str]:
+    """Values in the seed that carry this scenario's labels. Empty means clean."""
+    leaks: list[str] = []
+    for label in sorted(label_values(scenario)):
+        needle = label.lower()
+        for value in _string_values(seed):
+            if needle in value.lower():
+                leaks.append(f"{label!r} appears in seed value {value!r}")
+                break
+    return leaks
+
+
+def tool_schema_attestation(seed: dict) -> dict:
+    """Computed: the seed exposes no label field, at any depth."""
+    labels = sorted(LABEL_KEYS & seed_keys(seed))
+    if labels:
+        return attestation(
+            "tool-schema", False, f"hunter-visible seed exposes label field(s) {labels}"
+        )
+    return attestation(
+        "tool-schema",
+        True,
+        "no hunter-visible field names a tactic, technique, role, step, or split",
+    )
+
+
+def split_isolation_attestation(scenarios: Iterable[dict]) -> dict:
+    """Computed: hold-out tenants and windows are disjoint from dev."""
+    scenarios = list(scenarios)
+    dev = [s for s in scenarios if s["split"] == "dev"]
+    holdout = [s for s in scenarios if s["split"] == "holdout"]
+    if not dev or not holdout:
+        return attestation("split-isolation", False, "both splits must be populated")
+    shared = sorted({s["tenant"]["id"] for s in dev} & {s["tenant"]["id"] for s in holdout})
+    if shared:
+        return attestation(
+            "split-isolation", False, f"hold-out tenants {shared} also appear in dev"
+        )
+    overlaps = [
+        (left["scenario_id"], right["scenario_id"])
+        for left in dev
+        for right in holdout
+        if _windows_overlap(left["time_window"], right["time_window"])
+    ]
+    if overlaps:
+        return attestation(
+            "split-isolation", False, f"dev/hold-out windows overlap: {overlaps[:3]}"
+        )
+    return attestation(
+        "split-isolation",
+        True,
+        f"{len(dev)} dev tenants and windows are disjoint from {len(holdout)} hold-out ones",
+    )
+
+
+def scenario_seed(scenario: dict) -> dict:
+    """Everything a run may see: records and an opaque episode id, no labels.
+
+    The seed deliberately has no `scenario_id` and no `dataset` ref: the committed
+    manifest resolves a dataset digest to this scenario's tactics and split, so
+    both are harness-side facts (`bundle_dataset`) rather than seed fields.
+    """
     return {
-        "scenario_id": scenario["scenario_id"],
         "episode_id": episode_id(scenario),
         "suite": scenario["suites"],
         "platforms": list(scenario["platforms"]),
-        "dataset": dataset_ref(scenario, manifest),
         "evidence": evidence_items(scenario),
     }
 

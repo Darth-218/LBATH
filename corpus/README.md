@@ -6,9 +6,18 @@ scenario into the two halves a run needs — a hunter-visible evidence seed and 
 hidden ground-truth file.
 
 **Status.** 8 scenarios (5 `dev`, 3 `holdout`) exist, the manifest and coverage
-report are generated and checked, and a `dev` scenario scores end-to-end through
-the SCORECARD-v1 evaluator. Not here: real telemetry, hunter runs, experiment
-registry (#28), and split/seed freezing (#29).
+report are generated and checked, a `dev` scenario scores end-to-end through the
+SCORECARD-v1 evaluator, and `bash scripts/check.sh corpus` (also part of `all`)
+runs `corpus/build.py --check` plus the suite. A GitHub Actions job for this is
+prepared but not yet committed: adding a workflow file needs a token with the
+`workflow` scope. Not here: real telemetry, hunter runs, experiment registry
+(#28), and split/seed freezing (#29).
+
+**Access model.** The hunter receives `seed.json` and nothing else: no
+repository access, no network access to this repository. That is why the seed
+must be free of labels *and* of pointers that resolve to them (a scenario id, a
+dataset digest that looks up the committed manifest). If a hunter ever gets repo
+access, `seed.json` alone stops being a sufficient boundary.
 
 ## Why it is synthetic
 
@@ -47,7 +56,7 @@ corpus/
   model.py                    loaders, digests, checks, coverage renderer
   build.py                    write or check the generated files
   materialize.py              scenario -> (seed.json, hidden/<episode-id>.json)
-  tests/test_corpus.py        9 tests, including an end-to-end SCORECARD-v1 run
+  tests/test_corpus.py        19 tests, including an end-to-end SCORECARD-v1 run
 ```
 
 ## Splits and hold-out policy
@@ -70,39 +79,59 @@ python corpus/materialize.py S-01-windows-phishing-to-lsass --out /tmp/run
 
 writes:
 
-- `/tmp/run/seed.json` — the only hunter-visible product: `dataset` ref
-  (including `manifest_sha256` and `holdout_split_id`), `episode_id`, supported
-  suites, platforms, and bundle-shaped `evidence` items with per-record
-  `sha256`.
+- `/tmp/run/seed.json` — the only hunter-visible product: an opaque
+  `episode_id` (`ep-<16 hex>` of the scenario content digest), the suites and
+  platforms it can be hunted under, and bundle-shaped `evidence` items
+  (`record_id`, `event_id`, `platform`, `source`, `host`, `timestamp`,
+  `summary`, per-record `sha256`). No labels, no `scenario_id`, no `dataset` ref.
 - `/tmp/run/hidden/<episode-id>.json` — the hidden ground truth, in exactly the
   shape `evaluation/lbath_eval/bundle.py` loads.
 
 `materialize.py` validates every evidence item against
 `evaluation/run_bundle.schema.json`, refuses to write a GT event with no record
-in the seed, and never writes a label into the seed. [#14](https://github.com/Darth-218/LBATH/issues/14)'s
-harness only has to add hunter outputs, budget, costs, and leakage attestations
-to `seed.json`; it does not need to know this folder's layout.
+in the seed, and refuses to write either half if a label appears in a seed key
+(`tool_schema_attestation`) or in a seed value (`seed_label_leaks`). It also
+refuses to write hidden ground truth inside the repository unless git ignores
+the directory; `hidden/` is ignored at every level, so `--out corpus` stays safe.
+
+[#14](https://github.com/Darth-218/LBATH/issues/14)'s harness adds hunter
+outputs, budget, costs, `dataset` (`model.bundle_dataset`: name, version,
+`manifest_sha256`, `holdout_split_id`, `tolerance_s`) and the leakage
+attestations when it assembles the run bundle. Those are evaluation-side facts:
+the dataset digest resolves through the committed manifest to this scenario's
+tactics and split, so neither belongs in the seed. `materialize.py` prints the
+episode-to-scenario mapping to the operator; it exists nowhere the hunter can
+see.
 
 ## Leakage checks
 
-The reproducibility appendix should report these four checks, in this language:
+The reproducibility appendix should report five checks and say which side
+produced each. Three are properties of the seed and are computed here, one is a
+harness attestation, one runs inside the evaluator.
 
-1. **Seed carries no labels.** `seed.json` contains no `tactic`, `technique`,
-   `role`, `steps`, `step_id`, or `malicious` key, and no bare `split`
-   classification — only the `holdout_split_id`, which names the split without
-   naming the answer. `tests/test_corpus.py` walks the whole seed for these keys.
-2. **Ground truth is a separate path.** Hidden files are written under
-   `hidden/`, which is the directory `#14` passes to the evaluator after the run;
-   the hunter receives only `seed.json`. `evaluation/hidden/*` is git-ignored, so
-   hidden material is never committed.
+1. **Seed carries no label keys.** No `tactic`, `technique`, `role`, `steps`,
+   `step_id`, `malicious`, `scenario_id`, `title`, or `split` key at any depth.
+   `model.tool_schema_attestation(seed)` computes this, and `materialize()`
+   refuses to write a seed that fails it.
+2. **Seed carries no label values.** No seed value contains a scenario id, a
+   technique id or name, a tactic, the scenario title, or a split id.
+   `model.seed_label_leaks(seed, scenario)` computes this; a key-only scan
+   passes a seed that names the answer in a value.
 3. **Hold-out isolation.** Hold-out tenants and time windows are disjoint from
-   `dev` (enforced by `build.py`, tested by
-   `test_holdout_tenants_and_windows_are_disjoint_from_dev`), so a `dev`-tuned
-   hunter has never seen a hold-out tenant or window.
-4. **Retrieval text is answer-free.** `trace-grep` (the evaluator's own check)
-   scans retrieval query text for ground-truth identifiers; the corpus's
-   regression test proves a scored run passes all four checks, so the corpus
-   itself does not encode the answer in the text a hunter quotes.
+   `dev`, so a dev-tuned hunter has never seen a hold-out tenant or window.
+   `model.split_isolation_attestation(scenarios)` computes this from the corpus.
+4. **Ground truth is a separate path, and the mapping is hidden.** Hidden files
+   are written under `hidden/`, which #14 passes to the evaluator after the run
+   and never to the hunter. The episode id is opaque, and the dataset ref that
+   would resolve to this scenario's tactics and split is added by the harness.
+5. **Mount.** Whether the ground-truth path was mounted into the hunter
+   workspace is a harness fact; no corpus file can prove it. The end-to-end test
+   supplies it as labelled fixture data rather than presenting it as a check,
+   and the paper should attribute it to the harness.
+
+`trace-grep` (the evaluator's own check) additionally scans retrieval query text
+for ground-truth identifiers, so the corpus does not encode the answer in the
+text a hunter quotes.
 
 Also, the paper and thesis must cite the ATT&CK techniques by their published
 ids, and must never cite a `todo-` placeholder from `research/`.
@@ -127,8 +156,11 @@ ids, and must never cite a `todo-` placeholder from `research/`.
 python corpus/build.py
 python corpus/build.py --check
 
-# the corpus tests (9), including a real SCORECARD-v1 run
+# the corpus tests (19), including a real SCORECARD-v1 run
 python -m unittest discover -s corpus/tests -t corpus
+
+# the repo gate: generated files current + the suite
+bash scripts/check.sh corpus
 
 # materialize one scenario
 python corpus/materialize.py S-07-windows-link-to-linux-private-key --out /tmp/run
