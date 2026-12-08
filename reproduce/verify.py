@@ -55,10 +55,17 @@ if str(EVALUATION_DIR) not in sys.path:
 from lbath_eval import (  # noqa: E402  (path bootstrap must run first)
     EVALUATOR_VERSION,
     BundleError,
+    ScorecardError,
     build_scorecard,
     load_bundle,
     load_ground_truth,
 )
+
+# A CLI that gates a release must print FAIL for every bad input, never a
+# traceback. BundleError and ScorecardError are the evaluator's own; the rest
+# cover an unreadable or malformed ground-truth file, which load_ground_truth
+# does not wrap on every path.
+SCORING_ERRORS = (BundleError, ScorecardError, OSError, ValueError, KeyError)
 
 DEPENDENCIES = ("jsonschema", "PyYAML")
 SKIP_DIR_NAMES = {"__pycache__"}
@@ -304,7 +311,7 @@ def record(path: Path, force: bool) -> int:
 
     try:
         scorecard = _score(manifest)
-    except BundleError as exc:
+    except SCORING_ERRORS as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -391,7 +398,7 @@ def verify(path: Path, out: Path | None) -> int:
     try:
         bundle = load_bundle(bundle_path)
         scorecard = _score(manifest)
-    except BundleError as exc:
+    except SCORING_ERRORS as exc:
         print(f"FAIL  scoring: {exc}", file=sys.stderr)
         return 1
 

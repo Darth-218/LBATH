@@ -158,13 +158,16 @@ a reviewer reads.
 ```sh
 python reproduce/leakage_audit.py \
     --ground-truth evaluation/hidden/<dataset> \
-    --scan paper results artifacts
+    --scan paper results experiments artifacts
 ```
+
+The default targets are `paper`, `results`, `experiments`, `artifacts`,
+`reproduce` and `README.md`; pass `--scan` for anything else.
 
 | Check | What it proves |
 | --- | --- |
 | `published-gt` | no ground-truth file is tracked by git, anywhere — it lists every tracked file and reports one inside the GT directory, one byte-identical to a GT file, or one that parses as the same episode |
-| `label-pairing` | no published line names a ground-truth tactic next to an event or step id from that same step |
+| `label-pairing` | no ground-truth tactic appears within 3 lines of an event or step id from that same step, which catches a re-serialized JSON object as well as a single line |
 | `scan-coverage` | every candidate publication file was actually read; one larger than `--max-bytes` fails the gate instead of being skipped |
 
 The distinction that matters: **identifiers are not the secret, labels are.**
@@ -192,9 +195,13 @@ synthetic leak samples on purpose. A file named explicitly is always scanned.
 
 ## Status and what is still missing
 
-Delivered here: the manifest format, the verifier, the two publication gates,
-and a committed manifest proving the loop works on the synthetic fixture. The
-suite is 27 tests (`python -m unittest discover -s reproduce -t reproduce`).
+Delivered here: the manifest format, the verifier, the publication gates, and a
+committed manifest proving the loop works on the synthetic fixture. The suite is
+32 tests (`python -m unittest discover -s reproduce -t reproduce`).
+
+`verify.py` prints `FAIL` for every bad input — a bundle, a scorecard, or a
+ground-truth file the evaluator rejects — and never a traceback, so it can be
+wrapped by a release script without parsing stderr.
 
 Still outstanding, and the reason this issue is `Refs #14` rather than `Closes`:
 
