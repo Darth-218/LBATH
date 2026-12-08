@@ -198,7 +198,9 @@ def build_scorecard(
     leakage_checks = collect_checks(bundle, ground_truth)
     leakage_passed = {check["name"]: bool(check["passed"]) for check in leakage_checks}
 
-    score, failures, _ = failed_bars(table, tactics, leakage_passed)
+    score, failures, _ = failed_bars(
+        table, tactics, leakage_passed, episode_count=len(payloads)
+    )
 
     scorecard = {
         "schema_version": SCHEMA_VERSION,

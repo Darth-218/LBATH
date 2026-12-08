@@ -4,7 +4,7 @@ The evaluator turns one frozen run into one `SCORECARD-v1` scorecard. It is the
 thing that makes C1–C4 in [`paper/method.md`](../paper/method.md) measurable, and
 the thing every paper table in `results/` is generated from.
 
-**Status.** The scoring core is implemented and tested (28 unit/end-to-end
+**Status.** The scoring core is implemented and tested (37 unit/end-to-end
 tests). What remains for #12 is not code but the parts that depend on phases 1
 and 3: the TTP corpus (#13), the run harness that writes bundles, and the
 figures. See [§8](#8-what-is-deliberately-not-here).
@@ -121,14 +121,21 @@ changes a number).
    credited to at most one GT event" is a bipartite matching problem. Greedy
    assignment gives different answers on ties and on contested events. The
    solver is checked against brute-force optima on random 1×1–4×4 matrices.
+   Flags are collapsed to distinct events before matching: two copies of one
+   flag, or a raw and a normalized record of the same event, are one
+   observation. Otherwise a duplicate could be matched to a second GT event
+   that shares its host and time, buying `0.50` for something never localized.
 2. **A `0.25` award is attached to a specific GT event.** The ladder says "the
    flag's tactic equals the tactic of *some* GT step". To keep step attribution
    well defined, the pairing is restricted to GT events whose step has that
    tactic, and the award covers that step.
-3. **A context event only credits its own step.** Read literally, "lies in the
-   event set of a GT attack step" could be applied to any GT event; that would
-   let one context flag earn `0.50` against every event in the episode. It is
-   restricted to events of the steps that own the context event.
+3. **A context event only credits its own step, and never falls through.** Read
+   literally, "lies in the event set of a GT attack step" could be applied to
+   any GT event; that would let one context flag earn `0.50` against every
+   event in the episode. It is restricted to events of the steps that own the
+   context event — and if the pair is not one of those, the ladder stops: it
+   does not continue into the same-host window or the tactic rule, which would
+   hand `0.50`/`0.25` to a step the context event does not localize.
 4. **Per-tactic entries carry two different quantities.** `recall` is graded
    event recall for the tactic (the quantity the §8 bar is applied to, pooled
    over episode-rollouts). `steps_total` / `steps_covered` are (step × rollout)
@@ -146,16 +153,26 @@ changes a number).
    GT.
 8. **A one-episode run has a degenerate interval.** The bootstrap returns
    `mean == ci95_low == ci95_high`, so no bar passes on a single episode. That is
-   the honest reading, and it is why gate B needs a corpus (#13).
+   the honest reading, and it is why gate B needs a corpus (#13). It is enforced,
+   not assumed: `failed_bars` takes the episode count and records
+   `fewer than two episodes` as a failed bar, so a one-episode run cannot report
+   `passed` no matter how high its point estimate is.
 9. **Bars live in `contract.py` and are provisional.** They are the ones frozen
    in `paper/method.md` §8, pending R-20 (#26); `failed_bars` names every
    threshold that was missed, so a reviewer can see which bar moved.
+10. **Actions are either scored or absent.** A rollout that records actions in a
+    bundle with `actions_scored: false` is rejected rather than having them
+    silently dropped and regret reported as `null`. When actions are scored,
+    every `target_event_id` must resolve to an event in the evidence snapshot;
+    an unresolvable target cannot be classified as benign or malicious, so it
+    aborts scoring instead of being counted as a false positive.
 
 ## 7. Verification
 
 ```bash
-# 28 tests: ladder, assignment optimality, aggregation, regret, leakage,
-# bundle integrity, end-to-end schema validity, determinism
+# 37 tests: ladder, duplicate collapsing, assignment optimality, aggregation,
+# regret, leakage, bundle integrity, single-episode bars, end-to-end schema
+# validity, determinism
 python -m unittest discover -s evaluation -t evaluation
 
 # score the synthetic fixture (not a measurement)

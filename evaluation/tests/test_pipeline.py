@@ -14,6 +14,7 @@ from lbath_eval import (
     load_ground_truth,
     validate_scorecard,
 )
+from lbath_eval.aggregate import Interval, failed_bars
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -25,12 +26,12 @@ def load_fixture_document() -> dict:
     return json.loads(BUNDLE.read_text(encoding="utf-8"))
 
 
-def score(document: dict):
+def score(document: dict, gt_dir: Path = GT_DIR):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "bundle.json"
         path.write_text(json.dumps(document), encoding="utf-8")
         bundle = load_bundle(path)
-        gt = load_ground_truth(GT_DIR, bundle)
+        gt = load_ground_truth(gt_dir, bundle)
         return build_scorecard(bundle, gt, generated_at="2026-12-02T00:00:00Z")
 
 
@@ -154,6 +155,32 @@ class BundleIntegrityTests(unittest.TestCase):
         with self.assertRaises(BundleError):
             score(document)
 
+    def test_actions_without_actions_scored_are_rejected(self) -> None:
+        # Silently dropping them leaves regret `null` on a rollout that did act.
+        document = load_fixture_document()
+        self.assertFalse(document["actions_scored"])
+        document["episodes"][0]["rollouts"][0]["actions"] = [
+            {"action_id": "a1", "target_event_id": "m1"}
+        ]
+        with self.assertRaises(BundleError):
+            score(document)
+
+    def test_action_on_an_unresolvable_event_is_rejected(self) -> None:
+        # Unresolved targets were counted as benign, i.e. the run got credited
+        # for recognizing an event that is not even in the evidence snapshot.
+        document = load_fixture_document()
+        document["actions_scored"] = True
+        document["cost_matrix"] = {
+            "c_false_negative": 10,
+            "c_false_positive": 1,
+            "c_action": 0.5,
+        }
+        for episode in document["episodes"]:
+            for rollout in episode["rollouts"]:
+                rollout["actions"] = [{"action_id": "a1", "target_event_id": "ghost"}]
+        with self.assertRaises(BundleError):
+            score(document)
+
     def test_seed_count_must_match_k(self) -> None:
         document = load_fixture_document()
         document["rollouts"]["seeds"] = [11, 12]
@@ -172,6 +199,31 @@ class BundleIntegrityTests(unittest.TestCase):
         document["rollouts"] = {"k": 1, "seeds": [11], "bootstrap_seed": 1}
         with self.assertRaises(BundleError):
             score(document)
+
+
+class SingleEpisodeTests(unittest.TestCase):
+    def test_a_degenerate_interval_cannot_clear_a_bar(self) -> None:
+        passing = {
+            "recall_graded": Interval(0.90, 0.90, 0.90),
+            "evidence_quality": Interval(0.95, 0.95, 0.95),
+        }
+        _, failures, _ = failed_bars(passing, [], {}, episode_count=1)
+        self.assertTrue(failures)
+        self.assertIn("fewer than two episodes", " | ".join(failures))
+
+    def test_one_episode_run_cannot_report_passed(self) -> None:
+        document = load_fixture_document()
+        document["episodes"] = [document["episodes"][0]]
+        document["episodes"][0]["episode_id"] = "e-01"
+        with tempfile.TemporaryDirectory() as tmp:
+            gt_dir = Path(tmp)
+            (gt_dir / "e-01.json").write_bytes((GT_DIR / "e-01.json").read_bytes())
+            scorecard = score(document, gt_dir)
+        self.assertEqual(scorecard["aggregate"]["episode_count"], 1)
+        self.assertFalse(scorecard["aggregate"]["passed"])
+        self.assertIn(
+            "fewer than two episodes", " | ".join(scorecard["aggregate"]["failed_bars"])
+        )
 
 
 if __name__ == "__main__":

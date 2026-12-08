@@ -43,6 +43,18 @@ METADATA = {
     "m2": ("h2", BASE + timedelta(minutes=10)),
 }
 
+# Two malicious events that share host and time: the case where a duplicate flag
+# can reach a *second* event without doing any extra work.
+TWIN_GT = GroundTruth(
+    episode_id="twin",
+    malicious_event_ids=("m1", "m2"),
+    steps=(
+        GtStep(step_id="s1", tactic="Initial Access", event_ids=("m1",)),
+        GtStep(step_id="s2", tactic="Credential Access", event_ids=("m2",)),
+    ),
+)
+TWIN_METADATA = {"m1": ("h1", BASE), "m2": ("h1", BASE)}
+
 
 class AssignmentTests(unittest.TestCase):
     def test_matches_bruteforce_optimum(self) -> None:
@@ -107,6 +119,21 @@ class LadderTests(unittest.TestCase):
         self.assertEqual(credit, CREDIT_TACTIC)
         self.assertEqual(steps, ("s2",))
 
+    def test_context_event_never_falls_through_to_the_host_window(self) -> None:
+        # `ctx1` owns step s1 only. Here it happens to sit on m2's host at m2's
+        # time, so a fall-through to the same-host rule would hand it 0.50 for a
+        # step it does not localize.
+        credit, steps = pair_credit(
+            flag("ctx1", host="h2", offset_s=600), "m2", "h2", BASE + timedelta(minutes=10), GT, 300
+        )
+        self.assertEqual(credit, 0.0)
+        self.assertEqual(steps, ())
+
+    def test_context_event_still_credits_its_own_step(self) -> None:
+        credit, steps = pair_credit(flag("ctx1", offset_s=300), "m1", "h1", BASE, GT, 300)
+        self.assertEqual(credit, CREDIT_CONTEXT)
+        self.assertEqual(steps, ("s1",))
+
 
 class EpisodeScoringTests(unittest.TestCase):
     def test_one_gt_event_is_credited_once_by_its_best_flag(self) -> None:
@@ -133,6 +160,29 @@ class EpisodeScoringTests(unittest.TestCase):
     def test_contested_flags_do_not_double_count(self) -> None:
         result = assign_credit([flag("m1"), flag("m1")], GT, METADATA, 300)
         self.assertAlmostEqual(result.graded_recall, 0.5)
+
+    def test_a_duplicated_flag_cannot_buy_credit_for_another_event(self) -> None:
+        # m1 and m2 share host and time, so two copies of the m1 flag can be
+        # matched to m1 and m2 separately: 1.5/2 = 0.75 without collapsing.
+        flags = [flag("m1", record="rec-dup"), flag("m1", record="rec-dup")]
+        result = assign_credit(flags, TWIN_GT, TWIN_METADATA, 300)
+        self.assertAlmostEqual(result.graded_recall, 0.5)
+        self.assertEqual(len(result.awards), 1)
+        self.assertEqual(result.awards[0].gt_event_id, "m1")
+
+    def test_two_records_of_one_event_are_one_flag(self) -> None:
+        # Raw and normalized records of the same telemetry event are two
+        # citations of one observation, not two observations.
+        flags = [flag("m1", record="rec-raw"), flag("m1", record="rec-norm")]
+        result = assign_credit(flags, TWIN_GT, TWIN_METADATA, 300)
+        self.assertAlmostEqual(result.graded_recall, 0.5)
+        self.assertEqual(len(result.awards), 1)
+
+    def test_context_flag_and_exact_flag_together_do_not_cover_a_second_event(self) -> None:
+        flags = [flag("m1"), flag("ctx1", host="h2", offset_s=600)]
+        result = assign_credit(flags, GT, METADATA, 300)
+        self.assertAlmostEqual(result.graded_recall, 0.5)
+        self.assertEqual(result.covered_step_ids, {"s1"})
 
 
 if __name__ == "__main__":
