@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "contract_version": "SCORECARD-v1",
+  "experiment_id": "E000-schema-fixture",
+  "suite": "alert-seeded",
+  "actions_scored": false,
+  "dataset": {
+    "name": "schema-fixture-dataset",
+    "version": "v0",
+    "manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "holdout_split_id": "split-fixture"
+  },
+  "hunter": {
+    "name": "fixture-hunter",
+    "config_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "model": {
+      "provider": "fixture",
+      "name": "fixture-model",
+      "version": "0.0"
+    },
+    "temperature": 0
+  },
+  "rollouts": {
+    "k": 3,
+    "seeds": [0, 1, 2],
+    "bootstrap_seed": 7
+  },
+  "budget": {
+    "max_tool_calls": 200,
+    "review_budget": 50
+  },
+  "episodes": [
+    {
+      "episode_id": "fixture-episode-1",
+      "ground_truth": {
+        "malicious_events": 4,
+        "attack_steps": 2,
+        "tactics": ["Initial Access", "Credential Access"]
+      },
+      "flagged_events": 6,
+      "rollout_scores": [
+        {
+          "seed": 0,
+          "recall_graded": 0.5,
+          "recall_strict": 0.25,
+          "attack_step_coverage": 0.5
+        },
+        {
+          "seed": 1,
+          "recall_graded": 0.75,
+          "recall_strict": 0.25,
+          "attack_step_coverage": 1.0
+        },
+        {
+          "seed": 2,
+          "recall_graded": 0.5,
+          "recall_strict": 0.0,
+          "attack_step_coverage": 0.5
+        }
+      ],
+      "per_rollout_metrics": [
+        {
+          "seed": 0,
+          "evidence": {
+            "findings": 3,
+            "with_pointer": 3,
+            "pointers": 5,
+            "pointers_valid": 5,
+            "sufficient": 2,
+            "quality": 0.7777777777777778
+          },
+          "cost": {
+            "usd": 0.42,
+            "tokens_in": 48000,
+            "tokens_out": 3100,
+            "tool_calls": 37,
+            "agent_turns": 19,
+            "wall_clock_s": 212.4
+          },
+          "regret": null,
+          "diagnostics": {
+            "precision": 0.5,
+            "f1": 0.4,
+            "flags_per_episode": 6,
+            "first_hit_latency_s": 41.2,
+            "queries": 37,
+            "precision_at_budget": 0.5
+          },
+          "leakage_checks": [
+            { "name": "mount", "passed": true },
+            { "name": "trace-grep", "passed": true },
+            { "name": "tool-schema", "passed": true },
+            { "name": "split-isolation", "passed": true }
+          ]
+        },
+        {
+          "seed": 1,
+          "evidence": {
+            "findings": 4,
+            "with_pointer": 4,
+            "pointers": 6,
+            "pointers_valid": 6,
+            "sufficient": 3,
+            "quality": 0.8333333333333333
+          },
+          "cost": {
+            "usd": 0.51,
+            "tokens_in": 55000,
+            "tokens_out": 3600,
+            "tool_calls": 44,
+            "agent_turns": 22,
+            "wall_clock_s": 246.9
+          },
+          "regret": null,
+          "diagnostics": {
+            "precision": 0.5,
+            "f1": 0.6,
+            "flags_per_episode": 6,
+            "first_hit_latency_s": 28.7,
+            "queries": 44,
+            "precision_at_budget": 0.5
+          },
+          "leakage_checks": [
+            { "name": "mount", "passed": true },
+            { "name": "trace-grep", "passed": true },
+            { "name": "tool-schema", "passed": true },
+            { "name": "split-isolation", "passed": true }
+          ]
+        },
+        {
+          "seed": 2,
+          "evidence": {
+            "findings": 2,
+            "with_pointer": 2,
+            "pointers": 3,
+            "pointers_valid": 3,
+            "sufficient": 1,
+            "quality": 0.6666666666666666
+          },
+          "cost": {
+            "usd": 0.38,
+            "tokens_in": 44000,
+            "tokens_out": 2700,
+            "tool_calls": 31,
+            "agent_turns": 16,
+            "wall_clock_s": 188.1
+          },
+          "regret": null,
+          "diagnostics": {
+            "precision": 0.3333333333333333,
+            "f1": 0.4,
+            "flags_per_episode": 6,
+            "first_hit_latency_s": 55.3,
+            "queries": 31,
+            "precision_at_budget": 0.3333333333333333
+          },
+          "leakage_checks": [
+            { "name": "mount", "passed": true },
+            { "name": "trace-grep", "passed": true },
+            { "name": "tool-schema", "passed": true },
+            { "name": "split-isolation", "passed": true }
+          ]
+        }
+      ]
+    }
+  ],
+  "aggregate": {
+    "episode_count": 1,
+    "macro": {
+      "recall_graded": { "mean": 0.5833333333333333, "ci95_low": 0.5, "ci95_high": 0.75 },
+      "recall_strict": { "mean": 0.16666666666666666, "ci95_low": 0.0, "ci95_high": 0.25 },
+      "attack_step_coverage": { "mean": 0.6666666666666666, "ci95_low": 0.5, "ci95_high": 1.0 },
+      "evidence_quality": { "mean": 0.7592592592592592, "ci95_low": 0.6666666666666666, "ci95_high": 0.8333333333333333 },
+      "cost_usd": { "mean": 0.43666666666666665, "ci95_low": 0.38, "ci95_high": 0.51 },
+      "regret": null
+    },
+    "per_tactic_recall": [
+      { "tactic": "Credential Access", "steps_total": 1, "steps_covered": 1, "recall": 1.0 },
+      { "tactic": "Initial Access", "steps_total": 1, "steps_covered": 1, "recall": 1.0 }
+    ],
+    "score": 0.669753086419753,
+    "passed": false,
+    "failed_bars": ["evidence_quality < 0.80", "overall graded recall CI lower bound < 0.60"]
+  },
+  "audit": {
+    "evaluator_version": "0.0.0-fixture",
+    "generated_at": "2026-12-01T00:00:00Z",
+    "leakage_checks": [
+      { "name": "mount", "passed": true, "detail": "GT path not mounted into hunter container" },
+      { "name": "trace-grep", "passed": true, "detail": "no GT-only identifiers in prompts or traces" },
+      { "name": "tool-schema", "passed": true, "detail": "no GT fields in any tool response" },
+      { "name": "split-isolation", "passed": true, "detail": "holdout split disjoint from development data" }
+    ],
+    "notes": "SCHEMA TEST FIXTURE ONLY — every value here is synthetic. This file exists so schema changes can be validated; it is not a measurement and must never be cited in a paper table."
+  }
+}
