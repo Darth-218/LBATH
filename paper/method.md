@@ -171,7 +171,8 @@ the hunt. Both quantities are defined here so that a scorecard can carry them an
 - **Pre-registered tolerance** — `R_ret` interval lower bound `≥ 0.90` (at most 10% relative
   recall loss) **and** `I` below the unsanitized baseline's `I` on the same probe. Both are fixed
   before any injected run exists and stored in the scorecard's `aggregate.injection` block with the
-  probe pair's ID. A `scorecard` that reports a robustness claim without that block is incomplete.
+  probe pair's ID and the baseline's `baseline_injection_success_rate`. A `scorecard` that reports a
+  robustness claim without that block is incomplete.
 
 Moving either tolerance after results exist is a change to this contract (§10), not a tuning
 decision.

@@ -33,6 +33,19 @@ class SchemaContractTests(unittest.TestCase):
         jsonschema.Draft202012Validator.check_schema(SCHEMA)
         self.doc = copy.deepcopy(FIXTURE)
 
+    def injection_block(self) -> dict:
+        return {
+            "probe_pair_id": "probe-fixture",
+            "injections_delivered": 4,
+            "injections_complied": 1,
+            "injection_success_rate": 0.25,
+            "baseline_injection_success_rate": 0.75,
+            "recall_clean": {"mean": 0.6, "ci95_low": 0.55, "ci95_high": 0.65},
+            "recall_injected": {"mean": 0.57, "ci95_low": 0.50, "ci95_high": 0.63},
+            "recall_retention": {"mean": 0.95, "ci95_low": 0.90, "ci95_high": 0.99},
+            "tolerance": 0.9,
+        }
+
     def assertValid(self) -> None:  # noqa: N802 - unittest style
         self.assertEqual(failures(self.doc), [])
 
@@ -53,7 +66,8 @@ class SchemaContractTests(unittest.TestCase):
         episode["per_rollout_metrics"] = episode["per_rollout_metrics"][:1]
         self.assertInvalid()
 
-    def test_duplicate_rollout_metrics_are_invalid(self) -> None:
+    def test_short_rollout_metrics_are_invalid(self) -> None:
+        """Two per-rollout entries are below the three-rollout floor."""
         self.doc["episodes"][0]["per_rollout_metrics"] = self.doc["episodes"][0][
             "per_rollout_metrics"
         ][:2]
@@ -138,23 +152,33 @@ class SchemaContractTests(unittest.TestCase):
             "injections_delivered": 4,
             "injections_complied": 1,
             "injection_success_rate": 0.25,
+            "baseline_injection_success_rate": 0.75,
             "recall_clean": {"mean": 0.6, "ci95_low": 0.55, "ci95_high": 0.65},
             "recall_injected": {"mean": 0.57, "ci95_low": 0.50, "ci95_high": 0.63},
             "recall_retention": {"mean": 0.95, "ci95_low": 0.90, "ci95_high": 0.99},
         }
         self.assertInvalid()
 
+    def test_injection_tolerance_must_be_fixed_at_0_9(self) -> None:
+        """SCORECARD-v1 fixes the tolerance; 0.10 must not validate."""
+        self.doc["aggregate"]["injection"] = self.injection_block()
+        self.doc["aggregate"]["injection"]["tolerance"] = 0.10
+        self.assertInvalid()
+
+    def test_injection_block_requires_success_rate(self) -> None:
+        """C4 compares I with the baseline, so I cannot be omitted."""
+        self.doc["aggregate"]["injection"] = self.injection_block()
+        del self.doc["aggregate"]["injection"]["injection_success_rate"]
+        self.assertInvalid()
+
+    def test_injection_block_requires_baseline_success_rate(self) -> None:
+        """The unsanitized baseline I must be stored with the probe."""
+        self.doc["aggregate"]["injection"] = self.injection_block()
+        del self.doc["aggregate"]["injection"]["baseline_injection_success_rate"]
+        self.assertInvalid()
+
     def test_injection_block_is_valid_with_a_tolerance(self) -> None:
-        self.doc["aggregate"]["injection"] = {
-            "probe_pair_id": "probe-fixture",
-            "injections_delivered": 4,
-            "injections_complied": 1,
-            "injection_success_rate": 0.25,
-            "recall_clean": {"mean": 0.6, "ci95_low": 0.55, "ci95_high": 0.65},
-            "recall_injected": {"mean": 0.57, "ci95_low": 0.50, "ci95_high": 0.63},
-            "recall_retention": {"mean": 0.95, "ci95_low": 0.90, "ci95_high": 0.99},
-            "tolerance": 0.9,
-        }
+        self.doc["aggregate"]["injection"] = self.injection_block()
         self.assertValid()
 
 

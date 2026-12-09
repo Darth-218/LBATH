@@ -51,8 +51,9 @@ result.
 - `budget.review_budget` is `const: 50`: the analyst review budget is part of the contract, not a
   per-run choice.
 - RQ4's robustness metrics live in the optional `aggregate.injection` block (`paper/method.md`
-  §3.7), so an injection claim carries its probe set, both recall intervals, and the pre-registered
-  tolerance instead of being unverifiable prose.
+  §3.7), so an injection claim carries its probe set, both recall intervals, the unsanitized
+  baseline `I`, and the pre-registered `tolerance` (`const: 0.9`) instead of being unverifiable
+  prose.
 
 ## Validating
 
