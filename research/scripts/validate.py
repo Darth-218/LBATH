@@ -204,11 +204,17 @@ def check_relations(papers: dict, paper_paths: dict, report: Report) -> None:
             if not back:
                 continue
 
-            if relation in ASYMMETRIC_RELATIONS and back[0] in ASYMMETRIC_RELATIONS:
+            if relation != back[0]:
                 report.error(
                     path,
                     f"{relation} -> {target} conflicts with {back[0]} declared "
                     f"from {target}; one of these is wrong",
+                )
+            elif relation in ASYMMETRIC_RELATIONS:
+                report.error(
+                    path,
+                    f"{relation} -> {target} is declared in both directions; "
+                    "author one direction only",
                 )
             else:
                 report.warn(
