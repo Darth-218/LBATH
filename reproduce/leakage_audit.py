@@ -248,11 +248,11 @@ def check_published_ground_truth(
         }
 
     ground_truth = Path(ground_truth).resolve()
-    if ground_truth == REPO_ROOT.resolve() or REPO_ROOT.resolve() not in ground_truth.parents:
+    if ground_truth == REPO_ROOT.resolve():
         return {
             "name": "published-gt",
-            "passed": True,
-            "detail": "ground truth lives outside the repository; nothing to track",
+            "passed": False,
+            "detail": "the repository root cannot be the ground-truth directory",
         }
 
     try:

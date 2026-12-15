@@ -261,6 +261,35 @@ class GroundTruthCoverageTest(unittest.TestCase):
         self.assertEqual(len(offenders), 1)
         self.assertIn("byte-identical", offenders[0])
 
+    def test_detects_a_tracked_copy_when_gt_is_outside_the_repository(self) -> None:
+        original_root = leakage_audit.REPO_ROOT
+        original_run = leakage_audit.subprocess.run
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            repository = base / "repo"
+            ground_truth = base / "gt"
+            repository.mkdir()
+            ground_truth.mkdir()
+            episode = ground_truth / "e-99.json"
+            episode.write_text('{"episode_id": "e-99", "steps": []}', encoding="utf-8")
+            (repository / "appendix.json").write_bytes(episode.read_bytes())
+
+            def listed(*args, **kwargs):
+                return subprocess.CompletedProcess(
+                    args=[], returncode=0, stdout="appendix.json\n", stderr=""
+                )
+
+            leakage_audit.REPO_ROOT = repository
+            leakage_audit.subprocess.run = listed
+            try:
+                result = leakage_audit.check_published_ground_truth(ground_truth)
+            finally:
+                leakage_audit.REPO_ROOT = original_root
+                leakage_audit.subprocess.run = original_run
+
+        self.assertFalse(result["passed"])
+        self.assertIn("byte-identical", result["detail"])
+
     def test_detects_a_reformatted_ground_truth_copy(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             ground_truth = Path(root) / "gt"

@@ -39,13 +39,11 @@ From a fresh clone, with no state outside the repository:
 ```sh
 git clone https://github.com/Darth-218/LBATH.git
 cd LBATH
-python -m pip install jsonschema PyYAML
-
-python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
+nix-shell --run "python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml"
 ```
 
-On Windows, prefix with `PYTHONIOENCODING=utf-8` if your console is not UTF-8.
-Expected output:
+The repository's `nix-shell` provides the Python interpreter and dependencies
+recorded in the manifest. Expected output:
 
 ```
 ok    command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
