@@ -1,0 +1,18 @@
+{
+  "episode_id": "e-02",
+  "malicious_event_ids": ["m3", "m4"],
+  "steps": [
+    {
+      "step_id": "s3",
+      "tactic": "Execution",
+      "event_ids": ["m3"],
+      "context_event_ids": []
+    },
+    {
+      "step_id": "s4",
+      "tactic": "Persistence",
+      "event_ids": ["m4"],
+      "context_event_ids": []
+    }
+  ]
+}
