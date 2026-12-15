@@ -1,7 +1,7 @@
 schema_version: 1
-id: todo-org-scoped-runtime
+id: arxiv-2605.30604
 short_name: "Org-Scoped LLM Runtime"
-title: "Organization-Scoped LLM Agent Runtime for Financial Cybersecurity"
+title: "An Organization-Scoped LLM Agent Runtime Architecture for Regulated Cybersecurity Operations"
 authors:
   - George Fatouros
   - Georgios Makridis

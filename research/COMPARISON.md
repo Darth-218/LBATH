@@ -13,11 +13,11 @@ See [GAPS.md](GAPS.md) for curated gaps, paper limitations, and notes.
 | [ExCyTIn-Bench](https://arxiv.org/abs/2507.14201) | 2026 | agentic | episodic | sql_execute (SHOW TABLES, DESCRIBE, SELECT) | 7542 questions total; 589 test questions across… | partial |
 | [Splunk SOC triage](https://arxiv.org/abs/2603.23966) | 2026 | agentic | none | Splunk Enterprise, Splunk Universal Forwarder,… | BOSS of the SOC (BOTS) subset (~12k instances),… | partial |
 | [Cyber Defense Benchmark](https://arxiv.org/abs/2604.19533) | 2026 | agentic | episodic | SQLite, LiteLLM, Gymnasium, Chainsaw, Sigma rul… | 106 OTRF Security-Datasets attack procedures, 2… | partial |
+| Org-Scoped LLM Runtime | 2026 | agentic | hybrid | SIEM/XDR query, enrichment, response primitives… | synthetic DORA-shaped incident emails, sample S… | partial |
 | [LLM agents for vuln discovery](https://doi.org/10.1109/ACCESS.2026.3707573) | 2026 | agentic | vector | nmap, sqlmap, OWASP ZAP, CodeQL, Semgrep, AFL,… | Cybench, NYU CTF Bench, AutoPenBench, InterCode… | partial |
 | [Agentic IoT security survey](https://doi.org/10.3390/electronics15122740) | 2026 | agentic | unknown | SIEM query, packet sniff, MITRE lookup, device… | synthetic Edge-IIoTset-style traffic, Edge-IIoT… | partial |
 | [LLM core agent survey](https://doi.org/10.4114/intartif.vol29iss78pp59-83) | 2026 | agentic | vector | network scanner, log analyzer, vulnerability sc… | UWF-ZeekData24, IDSIoT2024, FakeCTI | unknown |
 | Agentic Reasoning Survey | 2026 | hybrid | hybrid | varies | many benchmarks across domains | unknown |
-| Org-Scoped LLM Runtime | 2026 | agentic | hybrid | SIEM/XDR query, enrichment, response primitives… | synthetic DORA-shaped incident emails, sample S… | partial |
 | [GenDFIR](https://arxiv.org/abs/2409.02572) | 2025 | rag | vector | mxbai-embed-large, cosine-similarity retrieval,… | synthetic DFIR incident scenarios covering phis… | partial |
 | [Fine-tuned DApp vuln detector](https://arxiv.org/abs/2504.05006) | 2025 | fine-tuned | none | SmartCollect, Random Over Sampling (ROS), Full-… | 215 real-world DApp projects (4,998 contracts),… | partial |
 | [CyberAgentX](https://doi.org/10.29121/DigiSecForensics.v2.i1.2025.86) | 2025 | agentic | unknown | SIEM (Splunk, Elastic), SOAR, IDS/EDR | ETD-2024 (2.4M labeled events, 150 orgs), SAPT-… | no |
@@ -44,8 +44,8 @@ Values referenced by more than one paper. Identifiers match `papers/<id>.yaml`.
 
 ### Tools
 
-- `CVE` — todo-llm-nids-survey, todo-org-scoped-runtime
-- `MITRE ATT&CK` — todo-llm-nids-survey, todo-org-scoped-runtime
+- `CVE` — arxiv-2605.30604, todo-llm-nids-survey
+- `MITRE ATT&CK` — arxiv-2605.30604, todo-llm-nids-survey
 - `Suricata` — arxiv-2603.23966, todo-ieee-access-2025-3602681
 - `code execution` — arxiv-2303.11366, todo-vuln-detect-survey
 
