@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: %s [docs|research|all]\n' "${0##*/}" >&2
+  printf 'usage: %s [docs|research|scorecard|all]\n' "${0##*/}" >&2
 }
 
 if (( $# > 1 )); then
@@ -16,6 +16,10 @@ cd "$root"
 
 run_docs() {
   python3 scripts/check_links.py
+}
+
+run_scorecard() {
+  python3 -B -m unittest discover -s artifacts/scorecard-v1 -t artifacts/scorecard-v1
 }
 
 run_research() {
@@ -41,9 +45,13 @@ case "$mode" in
   research)
     run_research
     ;;
+  scorecard)
+    run_scorecard
+    ;;
   all)
     run_docs
     run_research
+    run_scorecard
     ;;
   *)
     usage
