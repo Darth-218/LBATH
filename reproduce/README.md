@@ -54,7 +54,7 @@ ok    ground-truth digest: matches manifest
 ok    experiment id: bundle says E900-evaluator-fixture
 ok    code commit: HEAD <commit>
 ok    evaluator version: 0.1.0 (recorded 0.1.0)
-ok    python version: 3.x.y (recorded 3.x.y)
+ok    python version: 3.13.12 (recorded 3.13.12)
 ok    scorecard hash: 1b11fb5a...
 PASS  reproduced 1b11fb5a...
 ```
