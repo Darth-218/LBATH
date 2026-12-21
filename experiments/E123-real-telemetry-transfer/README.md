@@ -77,7 +77,7 @@ file-backed evidence-export measurements.
    as dated protocol revisions before the affected run, not edits to frozen results.
 
 **Measuring export cost.** On an approved file-backed checkpoint, use
-[`measure_export(tools.evidence, incident_id)`](measure_export.py) in place
+[`measure_export(session.evidence, incident_id)`](measure_export.py) in place
 of `freeze_evidence`. It returns the same restricted evaluator rows plus
 aggregate measurements. The timer covers the evaluator freeze with the SQL
 counter enabled; it excludes opening the connection and serializing the bundle.

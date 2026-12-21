@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from copy import copy, deepcopy
 from dataclasses import dataclass
@@ -14,6 +15,10 @@ from .normalize import (
     CODES, ID, UTC, Normalized, Source, bound_document, encode, evidence, normalize_bound, parse_time,
     same_indexed_document, utc_text,
 )
+
+
+RAW_RECORD_ID = re.compile(r"r-[0-9a-f]{64}(?::verified)?")
+CITATION = evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/citation"})
 
 
 def now() -> str:
@@ -56,7 +61,7 @@ class EvidenceRecord:
 
 
 class Store:
-    """Trusted host object. Give the hunter the read tool, never this connection."""
+    """Trusted host object. Give the hunter only the session's bounded tool."""
 
     def __init__(self, path):
         self.db = sqlite3.connect(path, timeout=2)
@@ -105,8 +110,14 @@ class Store:
                 version = 1
             if version == 1:
                 self._upgrade_custody_and_hunts()
-                self.db.execute("PRAGMA user_version=2")
-            elif version != 2:
+                version = 2
+            if version == 2:
+                # This table has only ever recorded raw inspection. Old reasons are unknown.
+                self.db.execute("""ALTER TABLE raw_inspections ADD COLUMN operation TEXT NOT NULL
+                                   DEFAULT 'evidence.inspect_raw'""")
+                self.db.execute("ALTER TABLE raw_inspections ADD COLUMN reason TEXT")
+                self.db.execute("PRAGMA user_version=3")
+            elif version != 3:
                 raise ValueError(f"unsupported evidence database version: {version}")
 
     def _upgrade_custody_and_hunts(self):
@@ -218,39 +229,70 @@ class Store:
         return Reader(self, request, current_grant)
 
     def inspect_raw(self, request: dict, current_grant: Callable[[], dict], citation: dict) -> bytes:
-        """Restricted human channel. Audit must commit before releasing bytes."""
-        request = deepcopy(request)
-        purpose = record_id = None
+        """The host supplies the current authority grant for this authenticated connection."""
+        request, citation = deepcopy(request), deepcopy(citation)
+        claimed = citation.get("record_id") if isinstance(citation, dict) else None
+        record_id = claimed if isinstance(claimed, str) and RAW_RECORD_ID.fullmatch(claimed) else None
         principal = {}
-        decision = "denied"
+        purpose = None
+        reason = "authority_unavailable"
         try:
             grant = deepcopy(current_grant())
-            if evidence.READ_GRANT.is_valid(grant):
-                principal = grant["context"]
-            scope = evidence.authorized_scope(request, grant, request)
-            if scope is None or grant["operation"] != "evidence.inspect_raw":
-                raise PermissionError("evidence denied")
-            purpose = grant["purpose"]
-            schema = evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/citation"})
-            if not schema.is_valid(citation) or citation["source_index"] not in scope:
-                raise PermissionError("evidence denied")
-            locator = (request["org_id"], request["incident_id"], citation["source_index"], citation["event_id"])
-            record_id = raw_handle(self.db, locator)
-            if citation["record_id"] != record_id:
-                raise PermissionError("evidence denied")
-            row = self.db.execute("""
-                SELECT payload,sha FROM records WHERE org=? AND incident=? AND source=? AND native=?
-                AND id=? AND layer='raw'
-            """, (*locator, record_id)).fetchone()
-            if row is None or digest(row["payload"]) != row["sha"] or current_grant() != grant:
-                raise PermissionError("evidence denied")
-            decision = "allowed"
-            return row["payload"]
+            if isinstance(grant, dict):
+                if evidence.CONTEXT.is_valid(grant.get("context")):
+                    principal = grant["context"]
+                if grant.get("operation") == "evidence.inspect_raw" and ID.is_valid(grant.get("purpose")):
+                    purpose = grant["purpose"]
+            reason = "lookup_failed"
+            payload, reason = self._inspection_payload(request, grant, citation)
+            if payload is not None:
+                reason = "authority_unavailable"
+                reason = "authorized" if current_grant() == grant else "grant_changed"
         finally:
+            # Record failures too. Release can happen only after this commit.
+            decision = "allowed" if reason == "authorized" else "denied"
             with self.db:
-                self.db.execute("INSERT INTO raw_inspections VALUES (?,?,?,?,?,?,?,?)",
-                                (now(), principal.get("org_id"), principal.get("incident_id"),
-                                 principal.get("user_id"), principal.get("role"), record_id, purpose, decision))
+                audit = self.db.execute("""
+                    INSERT INTO raw_inspections(recorded,org,incident,principal,role,record_id,purpose,
+                                                operation,decision,reason)
+                    VALUES (?,?,?,?,?,?,?,'evidence.inspect_raw',?,?)
+                """, (now(), principal.get("org_id"), principal.get("incident_id"), principal.get("user_id"),
+                      principal.get("role"), record_id, purpose, decision, reason))
+                if audit.rowcount != 1:
+                    raise sqlite3.IntegrityError("missing raw inspection audit entry")
+        if reason != "authorized" or payload is None:
+            raise PermissionError("evidence denied")
+        return payload
+
+    def _inspection_payload(self, request, grant, citation) -> tuple[bytes | None, str]:
+        if not isinstance(grant, dict) or grant.get("operation") != "evidence.inspect_raw":
+            return None, "inspection_grant_required"
+        if grant.get("subject_kind") != "human":
+            return None, "human_subject_required"
+        if grant.get("channel") != "restricted_analyst":
+            return None, "analyst_channel_required"
+        scope = evidence.authorized_scope(request, grant, request)
+        if scope is None:
+            if not evidence.READ_GRANT.is_valid(grant):
+                return None, "invalid_inspection_grant"
+            return None, "scope_denied"
+        if not CITATION.is_valid(citation):
+            return None, "invalid_citation"
+        if citation["source_index"] not in scope:
+            return None, "scope_denied"
+        locator = (request["org_id"], request["incident_id"], citation["source_index"], citation["event_id"])
+        record_id = raw_handle(self.db, locator)
+        if citation["record_id"] != record_id:
+            return None, "unresolved_record"
+        row = self.db.execute("""
+            SELECT payload,sha FROM records WHERE org=? AND incident=? AND source=? AND native=?
+            AND id=? AND layer='raw'
+        """, (*locator, record_id)).fetchone()
+        if row is None:
+            return None, "unresolved_record"
+        if digest(row["payload"]) != row["sha"]:
+            return None, "integrity_failed"
+        return row["payload"], "verified"
 
     def save_finding(self, reader: Reader, writer_grant: Callable[[], dict], finding_id: str,
                      text: str, handles: list[str]) -> str:

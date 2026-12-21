@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from enum import Enum
@@ -69,7 +70,16 @@ class UnverifiedTraceError(ValueError):
     """This rollout does not have a complete, checkable dispatch trace."""
 
 
+@dataclass(frozen=True, slots=True)
 class ReadTools:
+    """The hunter receives only this single-argument search capability."""
+
+    search: Callable[[Search], Result]
+
+
+class HuntSession:
+    """Trusted host state for one worker: checkpoint, dispatch budget and audit."""
+
     def __init__(self, reader: Reader, hunt_id: str, episode_id: str, seed: int, max_calls: int = MAX_CALLS):
         """The harness binds the hunt identity and budget; neither is a tool argument."""
         if not ID.is_valid(hunt_id) or not ID.is_valid(episode_id) or type(seed) is not int:
@@ -135,8 +145,16 @@ class ReadTools:
             """, (self._hunt, self._worker, self._dispatched, strategy, query, now())).lastrowid
         return seq, charged
 
-    def search(self, query: Search) -> Result:
-        return self._call(query, "search")
+    @property
+    def tools(self) -> ReadTools:
+        return ReadTools(self._bounded_search("search"))
+
+    def _bounded_search(self, strategy: str, fixed_ids: tuple[str, ...] | None = None) -> Callable[[Search], Result]:
+        # Bind policy at setup, outside the arguments the hunter can supply.
+        def search(query: Search) -> Result:
+            return self._call(query, strategy, fixed_ids)
+
+        return search
 
     def _call(self, query: Search, strategy: str, fixed_ids: tuple[str, ...] | None = None) -> Result:
         if self._worker is None:

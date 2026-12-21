@@ -75,10 +75,23 @@ dictionary, even one naming an analyst, cannot authorize itself.
 - Custody retains the layer, parent handle, producer, UTC receipt time, native
   locator and SHA-256 of the exact bytes. A scoped `Reader` can inspect live
   custody, including a locator-verified raw-only delivery. Only
-  `Store.inspect_raw` on the restricted human channel accepts a purpose-bound
-  `evidence.inspect_raw` grant; it records the inspection decision before release.
+  `Store.inspect_raw` accepts a purpose-bound `RAW-INSPECTION-v2` grant. The
+  authority lookup is bound to the current authenticated connection. The store
+  requires `subject_kind=human` and `channel=restricted_analyst` from that lookup,
+  then checks the grant again after verifying the bytes. The authority must
+  reissue older inspection grants; ordinary reads still use their existing grants.
   File administrators remain inside the trust boundary; these hashes are not an
   external signature or a backup.
+- Raw bytes are released only after an audit row commits. `raw_inspections`
+  records the UTC time, org, incident, principal and role from the authority,
+  the attempted record handle (including on denial), and the attempted
+  operation, always `evidence.inspect_raw`. `purpose` is the authority's
+  investigative purpose (use a non-sensitive case reference); `reason` is the
+  store's explanation for `decision`. For example, `analyst_channel_required`
+  identifies a channel denial; `grant_changed` identifies a failed release
+  check. Unavailable authority fields and malformed handles are `NULL`. The
+  store does not substitute the request's claimed identity or copy raw log
+  text and backend error messages into these fields.
 - A claim writer needs `finding.append` authority covering its full read grant
   and current access to all cited handles. The store resolves those citations
   and labels the narrative with the **full authority-issued writer scope**:
@@ -89,7 +102,9 @@ dictionary, even one naming an analyst, cannot authorize itself.
   calls `reader.resolve_finding(reference)` under its current grant. The
   narrative and protected native citations stay in the restricted channel.
   `reader.finding(local_id)` enforces the same checks for local lookups.
-- The hunter entry point is `ReadTools.search(Search(start, end, code, limit))`.
+- The host opens `session = HuntSession(reader, hunt_id, episode_id, seed)`.
+  Give the hunter `session.tools` for `search(Search(start, end, code, limit))`,
+  or the [configured retriever](#retrieval-and-testing-11-23) for `retrieve`.
   It has no SQL, URL, free-text predicate, shell or writer parameter. The
   host binds hunt, episode, seed, budget and scope. Index and time filters are
   applied before limiting. Results are newest first with record ID as the
@@ -97,6 +112,14 @@ dictionary, even one naming an analyst, cannot authorize itself.
   flag. These are available to the host on `Result`; the closed EVIDENCE-v1
   `model_message()` carries only handles and codes. It raises on any non-`ok`
   status; only a successful empty search can produce an empty model message.
+
+Host code that previously constructed `ReadTools(reader, ...)` should construct
+`HuntSession` with the same arguments. Keep the session on the host for audit
+and export. Each hunter-facing object contains just one bounded callable, with
+only `query` as an argument. This is an API boundary for trusted Python
+adapters: Python code in the same interpreter can inspect a closure. Run
+untrusted code in a separate process without database-file access; send only
+search parameters and projected results across that boundary.
 
 | Tool status | Meaning |
 | --- | --- |
@@ -111,20 +134,26 @@ dictionary, even one naming an analyst, cannot authorize itself.
 Only `ok` can carry observations. A reservation and audit entry commit before
 lookup; invalid and denied attempts use the same budget. An unfinished lookup
 leaves an `interrupted` reservation. Restarting or opening a second worker
-cannot replenish the budget. Use one SQLite connection and `ReadTools`
+cannot replenish the budget. Use one SQLite connection and `HuntSession`
 instance per worker. The restricted audit records the hunt, worker, time,
 strategy, submitted query, decision and released handles.
 
 At hunt creation SQLite stores an ingestion checkpoint with the hunt binding.
 Searches, pinned-handle resolution, custody and evaluator records from
-`tools.evidence` all use that checkpoint, including after a worker restarts.
+`session.evidence` all use that checkpoint, including after a worker restarts.
 An event arriving late with an old **event** timestamp, a later summary, or
 normalization of a previously raw-only delivery cannot enter the earlier
 export. Grants are still checked at read time. To give two strategies the
 same starting evidence, call `reader.snapshot()` **once before either hunt**
 and pass that view to both. Use a new hunt for later arrivals.
 
-**Migration (SQLite `user_version=2`).** Existing completed lineages keep
+**Migration (SQLite `user_version=3`).** The v2 → v3 upgrade adds the
+operation to older `raw_inspections` rows because that table has only ever
+recorded `evidence.inspect_raw`. Their original purpose and decision are
+preserved; their decision reason stays `NULL` (not recorded). Reopening
+an upgraded store does not modify these receipts.
+
+When upgrading from before v2, existing completed lineages keep
 their bytes, sequence order and handles. Old raw-only rows lack an attested
 identity check: their bytes and original receipts move to quarantine and
 their old handles are retired. Correct redelivery gets a fresh handle and a
@@ -147,24 +176,24 @@ not live Wazuh/OpenSearch/Zeek service measurements.
 ## Retrieval and testing (#11, #23)
 
 Depend on [`Retriever.retrieve(Search) -> Result`](retrieval.py) in a hunter.
-The host selects `retriever("active-query-first", tools)` for an event-time
-pivot, or `retriever("fixed-rag", tools, fixed_ids)` for fixed pre-rollout
-evidence. `pin_context(tools.evidence, selection)` prepares that bounded list
+The host selects `retriever("active-query-first", session)` for an event-time
+pivot, or `retriever("fixed-rag", session, fixed_ids)` for fixed pre-rollout
+evidence. `pin_context(session.evidence, selection)` prepares that bounded list
 without looking at a cue or its answer. Register it before the hunt's first
 call. The store saves the ordered handles once, including an empty list.
-On resume, `retriever("fixed-rag", tools)` reuses them; proposing different
+On resume, `retriever("fixed-rag", session)` reuses them; proposing different
 handles or order fails. Each delivery revalidates the entire list, even
 when the requested limit is smaller. E123 also uses `time-window-only`:
 it takes the same cue, window, ordering and result limit as active search,
 but does not filter by the observation code. All modes audit the submitted cue.
 
-Use `freeze_evidence(tools.evidence, incident_id)` and
-`freeze_retrieval(tools, episode_id, seed)` with PR #40. An unpinned reader
+Use `freeze_evidence(session.evidence, incident_id)` and
+`freeze_retrieval(session, episode_id, seed)` with PR #40. An unpinned reader
 cannot be used to export historical evidence. The evaluator gets stable event keys and
 record handles; only the restricted store retains native locators. The trace
 includes the validated query text and the IDs actually released, in call
-order. Use `tools.audit(episode_id, seed)` for live diagnostics. For a
-handoff, finish dispatching: **each worker calls `tools.finish_worker()`**
+order. Use `session.audit(episode_id, seed)` for live diagnostics. For a
+handoff, finish dispatching: **each worker calls `session.finish_worker()`**
 before closing its connection. Workers number attempts before reservation.
 `freeze_retrieval` finishes its own worker, verifies that every attempt from
 one through each worker's final count has a durable completed entry, then seals the
