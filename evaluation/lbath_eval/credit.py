@@ -205,12 +205,16 @@ def pair_credit(
     if flag.event_id:
         # A context event belongs to specific steps: it localizes those steps
         # and nothing else. Without this test one context flag would earn 0.50
-        # against every malicious event in the episode.
+        # against every malicious event in the episode, and with the fall-through
+        # below it could still earn 0.50 for a step it does not own whenever it
+        # happened to share that step's host and time.
         contexts = gt.context_steps(flag.event_id)
-        if contexts and step is not None and step.step_id in {
-            context.step_id for context in contexts
-        }:
-            return CREDIT_CONTEXT, (step.step_id,)
+        if contexts:
+            if step is not None and step.step_id in {
+                context.step_id for context in contexts
+            }:
+                return CREDIT_CONTEXT, (step.step_id,)
+            return CREDIT_NONE, ()
 
     if (
         flag.host
@@ -229,6 +233,26 @@ def pair_credit(
     return CREDIT_NONE, ()
 
 
+def _distinct_events(flags: list[Flag]) -> list[Flag]:
+    """Collapse flags that cite the same observation.
+
+    Credit is attached to *events*, so a repeated flag must not consume two GT
+    events: with two malicious events sharing a host and a timestamp, two copies
+    of one flag would otherwise be matched to both and buy 0.50 for an event the
+    hunter never localized. Two records of the same event (raw and normalized)
+    are one observation for the same reason; the first flag wins.
+    """
+    seen: set[tuple[str, str]] = set()
+    distinct: list[Flag] = []
+    for flag in flags:
+        key = ("event", flag.event_id) if flag.event_id else ("record", flag.record_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        distinct.append(flag)
+    return distinct
+
+
 def assign_credit(
     flags: list[Flag],
     gt: GroundTruth,
@@ -236,6 +260,7 @@ def assign_credit(
     tolerance_s: int,
 ) -> CreditResult:
     """Score one rollout's flags against one episode's ground truth."""
+    flags = _distinct_events(flags)
     gt_ids = list(gt.malicious_event_ids)
     weights = [[0.0] * len(gt_ids) for _ in flags]
     step_lookup: dict[tuple[int, int], tuple[str, ...]] = {}

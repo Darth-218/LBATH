@@ -1,0 +1,9 @@
+split,strategy,background,calls,matched,expected,returned,errors
+reference,active-query-first,64,4,4,4,4,0
+reference,fixed-rag,64,4,1,4,16,0
+held-tenant,active-query-first,2048,4,4,4,15,0
+held-tenant,fixed-rag,2048,4,0,4,16,0
+held-time,active-query-first,2048,4,4,4,15,0
+held-time,fixed-rag,2048,4,0,4,16,0
+held-both,active-query-first,16384,4,2,4,16,0
+held-both,fixed-rag,16384,4,0,4,16,0

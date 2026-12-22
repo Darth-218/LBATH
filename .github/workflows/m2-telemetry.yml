@@ -1,0 +1,54 @@
+name: M2 telemetry
+
+on:
+  pull_request:
+    paths: &m2_paths
+      - ".github/workflows/m2-telemetry.yml"
+      - "telemetry/**"
+      - "paper/evidence-contract.md"
+      - "artifacts/evidence-contract-v1/**"
+      - "artifacts/E023-telemetry-transfer/**"
+      - "experiments/telemetry_replay.py"
+      - "experiments/E023-telemetry-transfer/**"
+      - "experiments/E123-real-telemetry-transfer/**"
+      - "results/E023-telemetry-transfer.*"
+      - "research/requirements.txt"
+  push:
+    branches: [main]
+    paths: *m2_paths
+
+permissions:
+  contents: read
+
+jobs:
+  telemetry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - run: python -m pip install -r research/requirements.txt
+      - name: Current contract, telemetry, replay regression and evaluator handoffs
+        env:
+          EVALUATOR: 96fbedf95549800dd997da7c79e8177425b4faf3
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$EVALUATOR"
+          mkdir "$RUNNER_TEMP/lbath-evaluator"
+          git archive "$EVALUATOR" evaluation | tar -x -C "$RUNNER_TEMP/lbath-evaluator"
+          bash telemetry/check.sh "$RUNNER_TEMP/lbath-evaluator/evaluation"
+      - name: Reproduce the original E023 inputs and outputs at their pinned commit
+        env:
+          E023: 75d06c22b3ea883bab03b9060ca7c07b72c93e61
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$E023"
+          git diff --exit-code "$E023" HEAD -- artifacts/E023-telemetry-transfer \
+            experiments/E023-telemetry-transfer 'results/E023-telemetry-transfer.*'
+          mkdir "$RUNNER_TEMP/lbath-e023"
+          git archive "$E023" | tar -x -C "$RUNNER_TEMP/lbath-e023"
+          cd "$RUNNER_TEMP/lbath-e023"
+          python -B -m unittest -v telemetry.tests.test_replay

@@ -1,0 +1,9 @@
+{
+  "_index": "wazuh-audit-000001",
+  "_id": "evt-exec",
+  "_source": {
+    "timestamp": "2026-04-01T12:00:09.000Z",
+    "full_log": "type=SYSCALL msg=audit(1775044805.125:814): arch=c000003e syscall=59 success=yes exit=0 a0=0 a1=0 a2=0 a3=0 items=1 ppid=99 pid=100 auid=1000 uid=1000 gid=1000 euid=1000 suid=1000 fsuid=1000 egid=1000 sgid=1000 fsgid=1000 tty=pts0 ses=1 comm=\"example\" exe=\"/usr/bin/example\" key=\"fixture\" type=EXECVE msg=audit(1775044805.125:814): argc=1 a0=\"example\" type=EOE msg=audit(1775044805.125:814):",
+    "data": {"audit": {"type": "SYSCALL", "id": "814", "syscall": "59", "execve": {"a0": "example"}}}
+  }
+}

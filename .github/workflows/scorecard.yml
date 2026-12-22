@@ -1,0 +1,24 @@
+name: scorecard
+
+on:
+  pull_request:
+    paths:
+      - "artifacts/scorecard-v1/**"
+      - ".github/workflows/scorecard.yml"
+  push:
+    branches: [main]
+    paths:
+      - "artifacts/scorecard-v1/**"
+
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install jsonschema
+        run: pip install jsonschema
+      - name: Validate SCORECARD-v1 schema and negative cases
+        run: python -B -m unittest discover -s artifacts/scorecard-v1 -t artifacts/scorecard-v1

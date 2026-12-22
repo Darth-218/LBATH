@@ -1,0 +1,149 @@
+{
+  "base_seed": 23,
+  "data": "synthetic",
+  "database": ":memory:",
+  "experiment": "E023-telemetry-transfer",
+  "generator_version": 1,
+  "inputs_sha256": {
+    "artifacts/evidence-contract-v1/contract.schema.json": "3a3f5d5b8c73ebf0565e6e6008dd7fb5533497fca5f5db2c7a377c3803c3be6a",
+    "artifacts/evidence-contract-v1/evidence_export.py": "8753a82724d76a63605dccc8b6db2ef523bd992d6c376507e726071027b47a89",
+    "experiments/E023-telemetry-transfer/README.md": "0f06a212d06df876fe60f3aed13accd415fde1691a2b43c8fabeecfa15a541f4",
+    "experiments/telemetry_replay.py": "8d623115c1ec1738197003dad12004901959422235dc945cc633b252032b8305",
+    "telemetry/__init__.py": "50c19dcb52abcccd6e2a2759bcf0523a2dc8b5ff417abb7e5691a8d5faae304b",
+    "telemetry/normalize.py": "7a213b9dc0edf625c5b68cd1669eeaf98a782e636bb1b128f03cc3b2f8452e0c",
+    "telemetry/normalized.schema.json": "db2148810da600606abb17ec53d8bca6adcd59bb7bf9e58542be97804f0846b4",
+    "telemetry/retrieval.py": "0c7aec9512dace630303d842765ac3efd99aa5ca8c5285d9aaddb899fcb9d8aa",
+    "telemetry/store.py": "a079821209b7c8b0890d208b0194968869a601e7193483eb2db10443ad778f27",
+    "telemetry/tests/fixtures/sources.jsonl": "a045931802c641d894eee68ac2d6dc8aaa604bd86777472853289d7d86716ad8",
+    "telemetry/tools.py": "970bf6272fec1b1f012d5ef387b67096f13ecdd2a85e4225e87ed66db7d76140"
+  },
+  "model": null,
+  "outputs_sha256": {
+    "E023-telemetry-transfer.csv": "a1d864231b8759cd97a16fe123580485d8589b0492ebfc012d614f39c2e2850b",
+    "E023-telemetry-transfer.json": "7d6d3e29f4938a0f68af2842dcfe454ed1b077cf3b87ec96a8bf5f2ae4a1125f",
+    "E023-telemetry-transfer.md": "eb088651b82ec7faeb63f5b5998932b8a39233b4df5edecd0b9e553e73f14e4a",
+    "observations.jsonl": "3414a24bde40abba6afa668f143b36ee8ec46359b0e83f19344d761676f6b1e1"
+  },
+  "prompts": [],
+  "python": "3.14.10",
+  "split_seeds": [
+    23,
+    24,
+    25,
+    26
+  ],
+  "splits": [
+    {
+      "background": 64,
+      "day": 0,
+      "name": "reference",
+      "tenant": "lab-a",
+      "weights": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "background": 2048,
+      "day": 0,
+      "name": "held-tenant",
+      "tenant": "lab-b",
+      "weights": [
+        1,
+        1,
+        1,
+        7
+      ]
+    },
+    {
+      "background": 2048,
+      "day": 7,
+      "name": "held-time",
+      "tenant": "lab-a",
+      "weights": [
+        5,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "background": 16384,
+      "day": 14,
+      "name": "held-both",
+      "tenant": "lab-c",
+      "weights": [
+        1,
+        1,
+        1,
+        7
+      ]
+    }
+  ],
+  "sqlite": "3.54.1",
+  "timings": [
+    {
+      "events_by_family": {
+        "auditd": 16,
+        "cloudtrail": 15,
+        "sysmon": 18,
+        "zeek": 19
+      },
+      "fixed_setup_seconds": 0.00445704100002331,
+      "ingest_seconds": 0.009347867000542465,
+      "retrieval_seconds": {
+        "active-query-first": 0.010680263000722334,
+        "fixed-rag": 0.014907671999935701
+      },
+      "split": "reference"
+    },
+    {
+      "events_by_family": {
+        "auditd": 205,
+        "cloudtrail": 196,
+        "sysmon": 203,
+        "zeek": 1448
+      },
+      "fixed_setup_seconds": 0.0037949460001982516,
+      "ingest_seconds": 0.24667628800034436,
+      "retrieval_seconds": {
+        "active-query-first": 0.013317681999978959,
+        "fixed-rag": 0.010388573999989603
+      },
+      "split": "held-tenant"
+    },
+    {
+      "events_by_family": {
+        "auditd": 638,
+        "cloudtrail": 208,
+        "sysmon": 1009,
+        "zeek": 197
+      },
+      "fixed_setup_seconds": 0.004705839000052947,
+      "ingest_seconds": 0.2228075759994681,
+      "retrieval_seconds": {
+        "active-query-first": 0.011207353999452607,
+        "fixed-rag": 0.014985869000156526
+      },
+      "split": "held-time"
+    },
+    {
+      "events_by_family": {
+        "auditd": 1648,
+        "cloudtrail": 1603,
+        "sysmon": 1659,
+        "zeek": 11478
+      },
+      "fixed_setup_seconds": 0.01364360499974282,
+      "ingest_seconds": 1.9256662469997536,
+      "retrieval_seconds": {
+        "active-query-first": 0.012912018999486463,
+        "fixed-rag": 0.009992659999625175
+      },
+      "split": "held-both"
+    }
+  ],
+  "usd": 0
+}
