@@ -2,8 +2,9 @@
 #
 # Stable experiment IDs of the form `E###-short-name`. Every run that produces
 # a number cited in the paper must appear here, with its configuration, seeds,
-# model version, command, inputs, outputs and decision, before the result is
-# cited. Config drift invalidates an experiment: a changed config means a new ID.
+# model version, prompts, traces, command, inputs, outputs and decision, before
+# the result is cited. Config drift invalidates an experiment: a changed config
+# means a new ID.
 #
 # Validation: `python experiments/validate_registry.py` (also `bash scripts/check.sh experiments`).
 # Schema: `experiments/registry.schema.json`.
@@ -29,6 +30,11 @@ experiments:
       budget: "4 retrieval calls per cue, at most 4 handles per cue"
       tolerance_s: 300
     command: "python3 -B -m experiments.telemetry_replay --output /tmp/lbath-E023"
+    seeds: [23, 24, 25, 26]
+    model_version: null
+    prompts: []
+    traces:
+      - artifacts/E023-telemetry-transfer/observations.jsonl
     inputs:
       - telemetry/tests/fixtures/sources.jsonl
       - experiments/telemetry_replay.py
@@ -63,6 +69,43 @@ experiments:
     artifacts: []
     decision: null
     notes: "Registered before the run; status stays no-go until admission targets are met."
+
+  - id: E900-evaluator-fixture
+    title: Evaluator reproduction fixture
+    issue: "#14"
+    research_question: null
+    status: fixture
+    description: >
+      Synthetic scorecard fixture that reproduces through the committed
+      reproduction manifest. It exercises the evaluator and verifier end to
+      end and is not a paper result.
+    config:
+      data: synthetic-fixture
+      suite: alert-seeded
+      k: 3
+      seeds: [11, 12, 13]
+      bootstrap_seed: 20261201
+      model: "fixture:fixture-model@0.0"
+      budget: "max 200 tool calls, review budget 50"
+      tolerance_s: 300
+    command: "python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml"
+    seeds: [11, 12, 13, 20261201]
+    model_version: "fixture:fixture-model@0.0"
+    prompts: []
+    traces:
+      - evaluation/tests/fixtures/mini_bundle.json
+    inputs:
+      - evaluation/tests/fixtures/mini_bundle.json
+      - evaluation/tests/fixtures/gt
+      - reproduce/manifests/evaluator-fixture.yaml
+    outputs:
+      - reproduce/manifests/evaluator-fixture.yaml
+    artifacts:
+      - evaluation/tests/fixtures/mini_bundle.json
+      - evaluation/tests/fixtures/gt
+      - reproduce/manifests/evaluator-fixture.yaml
+    decision: "fixture only; not a paper result"
+    notes: "Registered with status fixture so reproduce/manifests/ and the registry stay consistent."
 
   - id: E001-single-hunter-baseline
     title: Single-hunter baseline (Suite O and Suite A)

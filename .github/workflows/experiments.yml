@@ -1,0 +1,29 @@
+name: experiments
+
+on:
+  pull_request:
+    paths: &experiments_paths
+      - ".github/workflows/experiments.yml"
+      - "experiments/**"
+      - "reproduce/manifests/**"
+      - "results/**"
+      - "scripts/check.sh"
+  push:
+    branches: [main]
+    paths: *experiments_paths
+
+permissions:
+  contents: read
+
+jobs:
+  experiments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install experiment dependencies
+        run: python -m pip install jsonschema PyYAML
+      - name: Validate registry, manifests and results, and run contract tests
+        run: bash scripts/check.sh experiments

@@ -44,6 +44,25 @@
           "description": { "type": "string", "minLength": 1 },
           "config": { "type": ["object", "null"] },
           "command": { "type": ["string", "null"] },
+          "seeds": {
+            "type": ["array", "null"],
+            "items": { "type": "integer" }
+          },
+          "model_version": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "Model name and version, or null when the run uses no model."
+          },
+          "prompts": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Repository-relative prompt files; empty when the run uses no model."
+          },
+          "traces": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Repository-relative trace or run-record files."
+          },
           "inputs": {
             "type": "array",
             "items": { "type": "string" }
@@ -58,7 +77,58 @@
           },
           "decision": { "type": ["string", "null"] },
           "notes": { "type": ["string", "null"] }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": { "enum": ["completed", "fixture"] }
+              },
+              "required": ["status"]
+            },
+            "then": {
+              "required": [
+                "config",
+                "command",
+                "seeds",
+                "model_version",
+                "prompts",
+                "traces",
+                "outputs",
+                "artifacts",
+                "decision"
+              ],
+              "properties": {
+                "config": { "type": "object", "minProperties": 1 },
+                "command": { "type": "string", "minLength": 1 },
+                "seeds": { "type": "array", "minItems": 1 },
+                "model_version": {
+                  "type": ["string", "null"],
+                  "minLength": 1
+                },
+                "prompts": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "traces": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "outputs": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string" }
+                },
+                "artifacts": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string" }
+                },
+                "decision": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        ]
       }
     }
   }
