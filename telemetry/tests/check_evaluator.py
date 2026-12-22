@@ -15,7 +15,7 @@ from telemetry.normalize import evidence
 from telemetry.retrieval import retriever
 from telemetry.store import Store
 from telemetry.tests.test_foundation import CONTEXT, QUERY, RAW, SOURCES, read_grant
-from telemetry.tools import ReadTools, Status, UnverifiedTraceError
+from telemetry.tools import HuntSession, Status, UnverifiedTraceError
 
 
 class EvaluatorHandoff(unittest.TestCase):
@@ -28,26 +28,26 @@ class EvaluatorHandoff(unittest.TestCase):
         bundle = json.loads((EVALUATION_DIR / "tests/fixtures/mini_bundle.json").read_text(encoding="utf-8"))
         episode = bundle["episodes"][0]
         rollout = episode["rollouts"][0]
-        tools = ReadTools(reader, "loader-hunt", episode["episode_id"], rollout["seed"])
-        self.assertIsInstance(tools.evidence, EvidenceStore)
-        self.assertIsInstance(tools, RetrievalTrace)
-        fixed = retriever("fixed-rag", tools, [ids[-1]])
-        results = [retriever("active-query-first", tools).retrieve(replace(QUERY, code="process.start")),
+        session = HuntSession(reader, "loader-hunt", episode["episode_id"], rollout["seed"])
+        self.assertIsInstance(session.evidence, EvidenceStore)
+        self.assertIsInstance(session, RetrievalTrace)
+        fixed = retriever("fixed-rag", session, [ids[-1]])
+        results = [retriever("active-query-first", session).retrieve(replace(QUERY, code="process.start")),
                    fixed.retrieve(QUERY)]
         self.assertTrue(all(r.status == Status.OK for r in results))
         handles = [r.observations[0].record_id for r in results]
-        reference = store.save_finding(tools.evidence, lambda: {"context": CONTEXT, "operation": "finding.append"},
+        reference = store.save_finding(session.evidence, lambda: {"context": CONTEXT, "operation": "finding.append"},
                                        "f-telemetry", "Two cited observations", handles)
-        finding = tools.evidence.resolve_finding(reference)
+        finding = session.evidence.resolve_finding(reference)
         rollout["findings"].append({"finding_id": finding["finding_id"], "sufficient": True,
                                     "evidence": [c["record_id"] for c in finding["citations"]]})
         late = json.loads(RAW[2]) | {"eventID": "post-run"}
         store.ingest(SOURCES[2], "post-run", json.dumps(late).encode())
         store.append_summary(SOURCES[0], "evt-42", ids[0], "Recorded after this run")
-        rows = freeze_evidence(tools.evidence, "inc-1")
+        rows = freeze_evidence(session.evidence, "inc-1")
         self.assertEqual(len(rows), 12)
         bundle["evidence"].extend(rows)
-        rollout["retrieval"] = freeze_retrieval(tools, episode["episode_id"], rollout["seed"])
+        rollout["retrieval"] = freeze_retrieval(session, episode["episode_id"], rollout["seed"])
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "bundle.json"
             path.write_text(json.dumps(bundle), encoding="utf-8")
@@ -68,18 +68,18 @@ class EvaluatorHandoff(unittest.TestCase):
         reader = store.reader(CONTEXT, read_grant)
         for mode in ("search", "active-query-first", "fixed-rag", "time-window-only"):
             with self.subTest(mode=mode):
-                tools = ReadTools(reader, mode, "episode", 1, max_calls=1)
-                strategy = retriever("active-query-first", tools)
-                call = tools.search if mode == "search" else retriever(mode, tools).retrieve
+                session = HuntSession(reader, mode, "episode", 1, max_calls=1)
+                strategy = retriever("active-query-first", session)
+                call = session.tools.search if mode == "search" else retriever(mode, session).retrieve
                 self.assertEqual(strategy.retrieve(QUERY).status, Status.OK)
                 # Even when budget exhaustion masks the validation error, the
                 # restricted audit knows the arguments cannot be inspected.
                 self.assertEqual(call(replace(QUERY, code="private-synthetic-term")).status, Status.BUDGET)
-                audit = tools.audit("episode", 1)
+                audit = session.audit("episode", 1)
                 self.assertEqual(audit[-1].query, "<invalid>")
                 self.assertNotIn("private-synthetic-term", str(audit))
-                tools.finish_worker()
-                reopened = ReadTools(reader, mode, "episode", 1, max_calls=1)
+                session.finish_worker()
+                reopened = HuntSession(reader, mode, "episode", 1, max_calls=1)
                 with self.assertRaisesRegex(UnverifiedTraceError, "trace-grep unverified"):
                     freeze_retrieval(reopened, "episode", 1)
 
@@ -90,8 +90,8 @@ class EvaluatorHandoff(unittest.TestCase):
                 self.addCleanup(store.close)
                 store.ingest(SOURCES[0], "evt-42", RAW[0])
                 reader = store.reader(CONTEXT, read_grant)
-                tools = ReadTools(reader, "outage", "episode", 1)
-                active = retriever("active-query-first", tools)
+                session = HuntSession(reader, "outage", "episode", 1)
+                active = retriever("active-query-first", session)
                 store.db.execute(f"""CREATE TEMP TRIGGER audit_outage BEFORE {operation} ON calls
                     BEGIN SELECT RAISE(FAIL, 'synthetic audit outage'); END""")
                 failed = active.retrieve(QUERY)
@@ -100,8 +100,8 @@ class EvaluatorHandoff(unittest.TestCase):
                     failed.model_message()
                 store.db.execute("DROP TRIGGER audit_outage")
                 self.assertEqual(active.retrieve(QUERY).status, Status.OK)
-                tools.finish_worker()
-                reopened = ReadTools(reader, "outage", "episode", 1)
+                session.finish_worker()
+                reopened = HuntSession(reader, "outage", "episode", 1)
                 reason = "missing audit entry" if operation == "INSERT" else "unfinished audit entry"
                 with self.assertRaisesRegex(UnverifiedTraceError, reason):
                     freeze_retrieval(reopened, "episode", 1)
@@ -110,21 +110,21 @@ class EvaluatorHandoff(unittest.TestCase):
         store = Store(":memory:")
         self.addCleanup(store.close)
         reader = store.reader(CONTEXT, read_grant)
-        tools = ReadTools(reader, "zero", "episode", 1)
-        other = ReadTools(reader, "zero", "episode", 1)
+        session = HuntSession(reader, "zero", "episode", 1)
+        other = HuntSession(reader, "zero", "episode", 1)
         for episode, seed in (("other", 1), ("episode", 2), ("episode", True)):
             with self.assertRaisesRegex(UnverifiedTraceError, "binding mismatch"):
-                freeze_retrieval(tools, episode, seed)
+                freeze_retrieval(session, episode, seed)
         with self.assertRaisesRegex(UnverifiedTraceError, "unfinished worker"):
-            freeze_retrieval(tools, "episode", 1)
+            freeze_retrieval(session, "episode", 1)
         other.finish_worker()
         empty = {"queries": 0, "trace": []}
-        self.assertEqual(freeze_retrieval(tools, "episode", 1), empty)
-        sealed = ReadTools(reader, "zero", "episode", 1)
+        self.assertEqual(freeze_retrieval(session, "episode", 1), empty)
+        sealed = HuntSession(reader, "zero", "episode", 1)
         refused = retriever("active-query-first", sealed).retrieve(QUERY)
         self.assertEqual((refused.status, refused.observations), (Status.CLOSED, ()))
         self.assertEqual(freeze_retrieval(sealed, "episode", 1), empty)
-        live = ReadTools(reader, "one-empty-search", "episode", 1)
+        live = HuntSession(reader, "one-empty-search", "episode", 1)
         result = retriever("active-query-first", live).retrieve(QUERY)
         self.assertEqual(result.model_message(), {"kind": "tool_result", "observations": []})
         with self.assertRaisesRegex(UnverifiedTraceError, "binding mismatch"):
@@ -136,13 +136,13 @@ class EvaluatorHandoff(unittest.TestCase):
             path = Path(tmp) / "audit.db"
             store = Store(path)
             try:
-                tools = ReadTools(store.reader(CONTEXT, read_grant), "crash", "episode", 1)
-                self.assertEqual(retriever("active-query-first", tools).retrieve(QUERY).status, Status.OK)
+                session = HuntSession(store.reader(CONTEXT, read_grant), "crash", "episode", 1)
+                self.assertEqual(retriever("active-query-first", session).retrieve(QUERY).status, Status.OK)
             finally:
                 store.close()  # No dispatch receipt: the worker stopped before declaring its total.
             reopened = Store(path)
             try:
-                resumed = ReadTools(reopened.reader(CONTEXT, read_grant), "crash", "episode", 1)
+                resumed = HuntSession(reopened.reader(CONTEXT, read_grant), "crash", "episode", 1)
                 self.assertEqual(len(resumed.audit("episode", 1)), 1)
                 with self.assertRaisesRegex(UnverifiedTraceError, "unfinished worker"):
                     freeze_retrieval(resumed, "episode", 1)

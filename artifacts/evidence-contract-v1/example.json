@@ -69,7 +69,10 @@
       }
     },
     "raw_inspection_a": {
+      "grant_version": "RAW-INSPECTION-v2",
       "operation": "evidence.inspect_raw",
+      "subject_kind": "human",
+      "channel": "restricted_analyst",
       "purpose": "Verify the source bytes for finding f-01.",
       "context": {
         "org_id": "org-a", "user_id": "analyst-a", "role": "analyst",

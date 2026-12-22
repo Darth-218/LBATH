@@ -31,6 +31,11 @@ and the approved adapter to its normalization. Record producer, time and
 derivation in the store's custody log. A digest alone does not identify who
 supplied a record.
 
+Treat `source_index` as a literal database label. A `.` or `..` component
+delimited by `/` or `:` is invalid, including at either end. Do not turn a
+rejected label into another source by normalizing it. Names such as
+`lab/cloud.audit` and `.ds-lab-network-000001` still require exact grants.
+
 Every finding carries at least one `{record_id, event_id, source_index}`
 citation. When the model proposes a handle, the trusted resolver supplies the
 locator from the store before the finding can be accepted. A finding spanning
@@ -110,10 +115,26 @@ arguments, telemetry, a prompt or a bus message.
 
 An `evidence.read` grant can resolve the raw record's locator and digest but
 cannot disclose its original bytes. Releasing those bytes requires a separate
-`evidence.inspect_raw` grant issued to a human for a recorded investigative
-purpose, with the same scope and audit checks as reidentification. It is valid
-only on the restricted analyst channel. Neither operation grants response
-authority or access to the reversal table.
+`evidence.inspect_raw` grant for a recorded investigative purpose. The
+authority authenticates both the human and the current connection; the store
+requires those claims in the grant and rechecks the grant before release.
+Neither operation grants response authority or access to the reversal table.
+
+**Raw-grant migration.** An old `{operation, context, purpose}` inspection
+grant is insufficient. The authority must reissue it for the authenticated
+connection with `grant_version=RAW-INSPECTION-v2`, `subject_kind=human`
+and `channel=restricted_analyst`. See `raw_inspection_a` in
+the [worked fixture](../artifacts/evidence-contract-v1/example.json). An
+analyst role or a claim added to a request cannot supply those assurances.
+Ordinary `evidence.read` grants and the EVIDENCE-v1 snapshot and model message
+keep their formats.
+
+For each inspection the restricted store records the attempted operation
+(`evidence.inspect_raw`), the authority's investigative purpose, the access
+decision, and a separate reason for that decision. For example, a valid
+request records `allowed / authorized`; a grant that changes before release
+records `denied / grant_changed`. See [the store audit and migration](../telemetry/README.md#store-and-read-boundary-9-10)
+for the identity and handle fields and the treatment of older receipts.
 
 ## What reaches a model, memory or another agent
 
