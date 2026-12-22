@@ -1,0 +1,33 @@
+name: corpus
+
+on:
+  pull_request:
+    paths:
+      - "corpus/**"
+      - "evaluation/**"
+      - ".github/workflows/corpus.yml"
+  push:
+    branches: [main]
+    paths:
+      - "corpus/**"
+
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: reproduction verifies the manifest's recorded commit by
+      # ancestor + `evaluation/` diff, which a shallow clone cannot resolve.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install scoring dependencies
+        run: python -m pip install --upgrade pip jsonschema PyYAML
+      - name: Generated manifest and coverage report are current
+        run: python corpus/build.py --check
+      - name: Corpus suite, including a real SCORECARD-v1 run
+        run: python -m unittest discover -s corpus/tests -t corpus
+      - name: Evaluator suite
+        run: python -m unittest discover -s evaluation -t evaluation
