@@ -72,10 +72,24 @@ SKIP_DIR_NAMES = {"__pycache__"}
 
 
 def sha256_file(path: Path) -> str:
+    """Hash a file with CRLF normalized to LF.
+
+    A Windows checkout has CRLF line endings while CI checks out LF. Normalizing
+    keeps both on the hash recorded in the manifest.
+    """
     digest = hashlib.sha256()
+    carry = b""
     with Path(path).open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
+            chunk = carry + chunk
+            if chunk.endswith(b"\r"):
+                carry = b"\r"
+                chunk = chunk[:-1]
+            else:
+                carry = b""
+            digest.update(chunk.replace(b"\r\n", b"\n"))
+    if carry:
+        digest.update(carry)
     return digest.hexdigest()
 
 
