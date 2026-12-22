@@ -75,6 +75,7 @@ class Flag:
     host: str | None
     timestamp: datetime | None
     tactic: str | None = None
+    confidence: float | None = None
 
 
 @dataclass(frozen=True)
@@ -233,14 +234,16 @@ def pair_credit(
     return CREDIT_NONE, ()
 
 
-def _distinct_events(flags: list[Flag]) -> list[Flag]:
+def distinct_flags(flags: list[Flag]) -> list[Flag]:
     """Collapse flags that cite the same observation.
 
     Credit is attached to *events*, so a repeated flag must not consume two GT
     events: with two malicious events sharing a host and a timestamp, two copies
     of one flag would otherwise be matched to both and buy 0.50 for an event the
     hunter never localized. Two records of the same event (raw and normalized)
-    are one observation for the same reason; the first flag wins.
+    are one observation for the same reason; the first flag wins. Metrics use
+    this same list for diagnostics and budget ranking, so a repeated flag cannot
+    inflate them either.
     """
     seen: set[tuple[str, str]] = set()
     distinct: list[Flag] = []
@@ -260,7 +263,7 @@ def assign_credit(
     tolerance_s: int,
 ) -> CreditResult:
     """Score one rollout's flags against one episode's ground truth."""
-    flags = _distinct_events(flags)
+    flags = distinct_flags(flags)
     gt_ids = list(gt.malicious_event_ids)
     weights = [[0.0] * len(gt_ids) for _ in flags]
     step_lookup: dict[tuple[int, int], tuple[str, ...]] = {}

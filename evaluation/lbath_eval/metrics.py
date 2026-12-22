@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from .bundle import Cost, Episode, Rollout, RunBundle
 from .credit import Flag as CreditFlag
-from .credit import GroundTruth, assign_credit
+from .credit import GroundTruth, assign_credit, distinct_flags
 
 
 @dataclass
@@ -61,6 +61,7 @@ def _resolve_flags(bundle: RunBundle, rollout: Rollout) -> list[CreditFlag]:
                 host=record.host,
                 timestamp=record.timestamp,
                 tactic=flag.tactic,
+                confidence=flag.confidence,
             )
         )
     return resolved
@@ -107,7 +108,10 @@ def score_rollout(
     gt: GroundTruth,
 ) -> RolloutMetrics:
     """Score one rollout of one episode."""
-    flags = _resolve_flags(bundle, rollout)
+    # Diagnostics and budget ranking use the same distinct-flag list as credit
+    # assignment: a repeated flag must not inflate precision or consume review
+    # budget slots.
+    flags = distinct_flags(_resolve_flags(bundle, rollout))
     evidence_metadata = bundle.evidence.by_event_metadata()
     tolerance_s = bundle.dataset.tolerance_s
 
@@ -143,9 +147,7 @@ def score_rollout(
     order = sorted(
         range(len(flags)),
         key=lambda i: (
-            rollout.flags[i].confidence
-            if rollout.flags[i].confidence is not None
-            else 0.0
+            flags[i].confidence if flags[i].confidence is not None else 0.0
         ),
         reverse=True,
     )
