@@ -56,7 +56,7 @@ corpus/
   model.py                    loaders, digests, checks, coverage renderer
   build.py                    write or check the generated files
   materialize.py              scenario -> (seed.json, hidden/<episode-id>.json)
-  tests/test_corpus.py        19 tests, including an end-to-end SCORECARD-v1 run
+  tests/test_corpus.py        20 tests, including an end-to-end SCORECARD-v1 run
 ```
 
 ## Splits and hold-out policy
@@ -83,9 +83,13 @@ writes:
   `episode_id` (`ep-<16 hex>` of the scenario content digest), the suites and
   platforms it can be hunted under, and bundle-shaped `evidence` items
   (`record_id`, `event_id`, `platform`, `source`, `host`, `timestamp`,
-  `summary`, per-record `sha256`). No labels, no `scenario_id`, no `dataset` ref.
+  `summary`, per-record `sha256`). No labels, no `scenario_id`, no `dataset` ref,
+  and no scenario event ids: the scenario files name events `m1`, `c1`, `b1`,
+  which encode the role, so the seed and ground truth use opaque
+  `rec-<16 hex>` ids derived only from hunter-visible fields.
 - `/tmp/run/hidden/<episode-id>.json` — the hidden ground truth, in exactly the
-  shape `evaluation/lbath_eval/bundle.py` loads.
+  shape `evaluation/lbath_eval/bundle.py` loads, with event references in the
+  same opaque record ids.
 
 `materialize.py` validates every evidence item against
 `evaluation/run_bundle.schema.json`, refuses to write a GT event with no record
@@ -114,9 +118,12 @@ harness attestation, one runs inside the evaluator.
    `model.tool_schema_attestation(seed)` computes this, and `materialize()`
    refuses to write a seed that fails it.
 2. **Seed carries no label values.** No seed value contains a scenario id, a
-   technique id or name, a tactic, the scenario title, or a split id.
-   `model.seed_label_leaks(seed, scenario)` computes this; a key-only scan
-   passes a seed that names the answer in a value.
+   technique id or name, a tactic, the scenario title, a split id, or a
+   role-encoded event id (`m1`/`c1`/`b1`). Record ids are opaque
+   `rec-<16 hex>` hashes of visible fields only, so changing an event's role
+   does not change its id. `model.seed_label_leaks(seed, scenario)` computes
+   the value scan; a key-only scan passes a seed that names the answer in a
+   value.
 3. **Hold-out isolation.** Hold-out tenants and time windows are disjoint from
    `dev`, so a dev-tuned hunter has never seen a hold-out tenant or window.
    `model.split_isolation_attestation(scenarios)` computes this from the corpus.
@@ -156,7 +163,7 @@ ids, and must never cite a `todo-` placeholder from `research/`.
 python corpus/build.py
 python corpus/build.py --check
 
-# the corpus tests (19), including a real SCORECARD-v1 run
+# the corpus tests (20), including a real SCORECARD-v1 run
 python -m unittest discover -s corpus/tests -t corpus
 
 # the repo gate: generated files current + the suite

@@ -77,6 +77,20 @@ def scenario_sha256(scenario: dict) -> str:
     return sha256_text(canonical(scenario))
 
 
+RECORD_FIELDS = ("platform", "source", "host", "timestamp", "summary")
+
+
+def record_id(event: dict) -> str:
+    """An opaque record id derived only from hunter-visible fields.
+
+    Scenario event ids (`m1`, `c1`, `b1`) encode the role, so they never reach
+    the seed or the ground truth. Hashing only the visible fields keeps the id
+    stable when a label changes and gives the hunter nothing to classify.
+    """
+    visible = {key: event[key] for key in RECORD_FIELDS}
+    return f"rec-{sha256_text(canonical(visible))[:16]}"
+
+
 def record_sha256(episode: str, event: dict) -> str:
     """Integrity hash of one frozen evidence record, as a bundle would carry it.
 
@@ -84,11 +98,8 @@ def record_sha256(episode: str, event: dict) -> str:
     hunter-visible side must not be a function of names that encode the answer.
     """
     frozen = {
-        "scenario_id": episode,
-        "record": {
-            key: event[key]
-            for key in ("event_id", "platform", "source", "host", "timestamp", "summary")
-        },
+        "episode_id": episode,
+        "record": {key: event[key] for key in RECORD_FIELDS},
     }
     return sha256_text(canonical(frozen))
 
@@ -173,6 +184,12 @@ def check_scenarios(scenarios: Iterable[dict]) -> list[str]:
         if len(events) != len(scenario["events"]):
             problems.append(f"{where}: event ids must be unique")
             continue
+        opaque = [record_id(event) for event in scenario["events"]]
+        if len(set(opaque)) != len(opaque):
+            problems.append(
+                f"{where}: two events have identical hunter-visible fields, so "
+                "their opaque record ids collide"
+            )
         step_ids = [step["step_id"] for step in scenario["steps"]]
         if len(set(step_ids)) != len(step_ids):
             problems.append(f"{where}: step ids must be unique")
@@ -331,19 +348,22 @@ def evidence_items(scenario: dict) -> list[dict]:
     the tactic: it never contains a label string (checked by `seed_label_leaks`).
     """
     episode = episode_id(scenario)
-    return [
-        {
-            "record_id": event["event_id"],
-            "event_id": event["event_id"],
-            "platform": event["platform"],
-            "source": event["source"],
-            "host": event["host"],
-            "timestamp": event["timestamp"],
-            "summary": event["summary"],
-            "sha256": record_sha256(episode, event),
-        }
-        for event in scenario["events"]
-    ]
+    items = []
+    for event in scenario["events"]:
+        opaque = record_id(event)
+        items.append(
+            {
+                "record_id": opaque,
+                "event_id": opaque,
+                "platform": event["platform"],
+                "source": event["source"],
+                "host": event["host"],
+                "timestamp": event["timestamp"],
+                "summary": event["summary"],
+                "sha256": record_sha256(episode, event),
+            }
+        )
+    return items
 
 
 def _string_values(value: Any) -> Iterable[str]:
@@ -471,18 +491,28 @@ def scenario_seed(scenario: dict) -> dict:
 
 
 def ground_truth(scenario: dict) -> dict:
-    """The hidden side: exactly the document `load_ground_truth` expects."""
+    """The hidden side: exactly the document `load_ground_truth` expects.
+
+    Event references use the same opaque record ids as the seed, so the
+    scenario's role-encoded ids (`m1`, `c1`) stay inside `scenarios/`.
+    """
+    opaque = {event["event_id"]: record_id(event) for event in scenario["events"]}
     return {
         "episode_id": episode_id(scenario),
         "malicious_event_ids": sorted(
-            event["event_id"] for event in scenario["events"] if event["role"] == "malicious"
+            opaque[event["event_id"]]
+            for event in scenario["events"]
+            if event["role"] == "malicious"
         ),
         "steps": [
             {
                 "step_id": step["step_id"],
                 "tactic": step["tactic"],
-                "event_ids": list(step["event_ids"]),
-                "context_event_ids": list(step.get("context_event_ids") or []),
+                "event_ids": [opaque[event_id] for event_id in step["event_ids"]],
+                "context_event_ids": [
+                    opaque[event_id]
+                    for event_id in step.get("context_event_ids") or []
+                ],
             }
             for step in scenario["steps"]
         ],

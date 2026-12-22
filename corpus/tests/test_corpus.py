@@ -260,6 +260,36 @@ class CorpusTest(unittest.TestCase):
                 f"{scenario['scenario_id']}: a label appears in a seed value",
             )
 
+    def test_record_ids_are_opaque_and_role_free(self) -> None:
+        # Finding B1: scenario event ids (m1/c1/b1) encode the role. Neither the
+        # seed nor the hidden ground truth may carry them, and changing a role
+        # must not change a record id.
+        for scenario in self.scenarios:
+            seed, truth = materializer.materialize(scenario)
+            ids = [item["record_id"] for item in seed["evidence"]]
+            self.assertEqual(len(ids), len(set(ids)))
+            for item in seed["evidence"]:
+                self.assertRegex(item["record_id"], r"^rec-[0-9a-f]{16}$")
+                self.assertEqual(item["event_id"], item["record_id"])
+            hidden_ids = set(truth["malicious_event_ids"])
+            for step in truth["steps"]:
+                hidden_ids |= set(step["event_ids"])
+                hidden_ids |= set(step.get("context_event_ids") or [])
+            self.assertTrue(hidden_ids <= set(ids))
+            original = {
+                event["event_id"]: model.record_id(event)
+                for event in scenario["events"]
+            }
+            flipped = copy.deepcopy(scenario)
+            for event in flipped["events"]:
+                event["role"] = (
+                    "benign" if event["role"] != "benign" else "malicious"
+                )
+            for event in flipped["events"]:
+                self.assertEqual(
+                    model.record_id(event), original[event["event_id"]]
+                )
+
     def test_episode_ids_are_opaque(self) -> None:
         for scenario in self.scenarios:
             seed, truth = materializer.materialize(scenario)
