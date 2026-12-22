@@ -127,6 +127,18 @@ class EvidenceContractTest(unittest.TestCase):
         original, = resolve(self.snapshot, inspection, self.request, citations)
         self.assertEqual(original.payload, raw["utf8"].encode())
         self.assertIsNone(resolve(self.snapshot, inspection | {"purpose": ""}, self.request, citations))
+        for field in ("grant_version", "subject_kind", "channel"):
+            missing = inspection.copy()
+            del missing[field]
+            with self.subTest(missing=field):
+                self.assertIsNone(resolve(self.snapshot, missing, self.request, citations))
+        for change in ({"subject_kind": "service"}, {"channel": "agent"}, {"grant_version": "unknown"}):
+            with self.subTest(change=change):
+                self.assertIsNone(resolve(self.snapshot, inspection | change, self.request, citations))
+        old_grant = {k: inspection[k] for k in ("operation", "purpose", "context")}
+        self.assertIsNone(resolve(self.snapshot, old_grant, self.request, citations))
+        claimed = self.request | {"subject_kind": "human", "channel": "restricted_analyst"}
+        self.assertIsNone(resolve(self.snapshot, old_grant, claimed, citations))
 
     def test_deny_missing_or_mismatched_context_and_scope(self):
         self.assertIsNone(resolve(self.snapshot, None, self.request, [self.citation]))
@@ -174,12 +186,15 @@ class EvidenceContractTest(unittest.TestCase):
         self.assertEqual(resolved[0].source_index, ".ds-lab-network-000001")
         narrow_grant = self.grant | {"context": self.request}
         self.assertIsNone(resolve(self.snapshot, narrow_grant, request, [citation]))
-        for invalid in (".", "..", "../other", ".ds-lab-*", ".ds-lab-00000?", "lab-a,lab-b"):
+        for invalid in (".", "..", "../other", "lab/../other", "lab/../../other", "lab/./other",
+                        "lab/.", "lab/..", "trail:../other", ".ds-lab-*", ".ds-lab-00000?", "lab-a,lab-b"):
             with self.subTest(index=invalid):
                 self.assertFalse(CITATION.is_valid(citation | {"source_index": invalid}))
                 bad_request = request | {"data_scope": [invalid]}
                 bad_grant = self.grant | {"context": bad_request}
                 self.assertIsNone(authorized_scope(self.snapshot, bad_grant, bad_request))
+        for valid in ("lab/cloud.audit", "trail:region/partition", "lab..events", ".ds-lab-network-000001"):
+            self.assertTrue(CITATION.is_valid(citation | {"source_index": valid}))
 
     def test_export_ids_follow_the_native_locator_not_the_batch(self):
         auth, network = self.snapshot["events"]

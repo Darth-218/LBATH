@@ -15,12 +15,12 @@
   "$defs": {
     "id": { "type": "string", "pattern": "\\S", "not": { "pattern": "[\\u0000-\\u001f\\u007f]" } },
     "sourceIndex": {
-      "description": "Literal registered source partition, including dot-prefixed OpenSearch backing indices. Registration and grants are checked separately.",
+      "description": "Literal registered source partition, never a filesystem path. A dot-prefixed OpenSearch backing index is valid; a standalone dot or double-dot segment is not.",
       "type": "string",
       "pattern": "^[A-Za-z0-9.]",
       "not": {
         "anyOf": [
-          { "enum": [".", ".."] },
+          { "pattern": "(^|[/:])\\.{1,2}([/:]|$)" },
           { "pattern": "^\\..*[:/]" },
           { "pattern": "[^A-Za-z0-9._:/-]" }
         ]
@@ -51,17 +51,34 @@
       }
     },
     "readGrant": {
-      "description": "Authority-side input to an evidence read. Raw inspection is a purpose-bound human grant.",
+      "description": "A current grant from the authority. Ordinary reads retain their v1 format; live raw inspection requires RAW-INSPECTION-v2.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operation", "context"],
+          "properties": {
+            "operation": { "const": "evidence.read" },
+            "context": { "$ref": "#/$defs/securityContext" },
+            "purpose": { "$ref": "#/$defs/id" }
+          }
+        },
+        { "$ref": "#/$defs/rawInspectionGrantV2" }
+      ]
+    },
+    "rawInspectionGrantV2": {
+      "description": "The authority authenticates the human and the current analyst connection before issuing this grant. Neither claim comes from the request.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["operation", "context"],
+      "required": ["grant_version", "operation", "context", "purpose", "subject_kind", "channel"],
       "properties": {
-        "operation": { "enum": ["evidence.read", "evidence.inspect_raw"] },
+        "grant_version": { "const": "RAW-INSPECTION-v2" },
+        "operation": { "const": "evidence.inspect_raw" },
         "context": { "$ref": "#/$defs/securityContext" },
-        "purpose": { "$ref": "#/$defs/id" }
-      },
-      "if": { "properties": { "operation": { "const": "evidence.inspect_raw" } } },
-      "then": { "required": ["purpose"] }
+        "purpose": { "$ref": "#/$defs/id" },
+        "subject_kind": { "const": "human" },
+        "channel": { "const": "restricted_analyst" }
+      }
     },
     "record": {
       "description": "One immutable representation; SHA-256 covers the exact UTF-8 or base64-decoded bytes.",

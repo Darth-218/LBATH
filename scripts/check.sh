@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: %s [docs|research|scorecard|experiments|all]\n' "${0##*/}" >&2
+  printf 'usage: %s [docs|research|scorecard|corpus|experiments|all]\n' "${0##*/}" >&2
 }
 
 if (( $# > 1 )); then
@@ -29,6 +29,7 @@ run_experiments() {
   fi
 
   python3 experiments/validate_registry.py
+  python3 -B -m unittest discover -s experiments/tests -t experiments
 }
 
 run_research() {
@@ -47,6 +48,16 @@ run_research() {
   python3 research/scripts/render.py --check
 }
 
+run_corpus() {
+  if ! python3 -c "import jsonschema" >/dev/null 2>&1; then
+    printf 'Missing corpus dependencies. Run: pip install jsonschema\n' >&2
+    exit 1
+  fi
+
+  python3 corpus/build.py --check
+  python3 -m unittest discover -s corpus/tests -t corpus
+}
+
 case "$mode" in
   docs)
     run_docs
@@ -57,6 +68,9 @@ case "$mode" in
   scorecard)
     run_scorecard
     ;;
+  corpus)
+    run_corpus
+    ;;
   experiments)
     run_experiments
     ;;
@@ -64,6 +78,7 @@ case "$mode" in
     run_docs
     run_research
     run_scorecard
+    run_corpus
     run_experiments
     ;;
   *)

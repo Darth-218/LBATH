@@ -4,6 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
+from inspect import signature
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
@@ -14,7 +15,7 @@ from referencing import Registry, Resource
 from telemetry.normalize import SCHEMA, UTC, Source, event_window, evidence, normalize
 from telemetry.retrieval import retriever
 from telemetry.store import Store, digest, handle
-from telemetry.tools import ReadTools, Search, Status, UnverifiedTraceError
+from telemetry.tools import HuntSession, Search, Status, UnverifiedTraceError
 
 
 RAW = (Path(__file__).with_name("fixtures") / "sources.jsonl").read_bytes().splitlines(keepends=True)
@@ -31,6 +32,11 @@ def read_grant(ctx=CONTEXT):
     return {"operation": "evidence.read", "context": ctx}
 
 
+def inspection_grant(purpose, ctx=CONTEXT):
+    return {"grant_version": "RAW-INSPECTION-v2", "operation": "evidence.inspect_raw", "context": ctx,
+            "purpose": purpose, "subject_kind": "human", "channel": "restricted_analyst"}
+
+
 class FoundationTest(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
@@ -42,8 +48,13 @@ class FoundationTest(unittest.TestCase):
         self.reader = self.store.reader(CONTEXT, lambda: self.grant)
         self.ids = [self.store.ingest(source, "evt-42", raw) for source, raw in zip(SOURCES, RAW)]
 
-    def tools(self, **kwargs):
-        return ReadTools(self.reader, "hunt-1", "episode-1", 1, **kwargs)
+    def session(self, **kwargs):
+        return HuntSession(self.reader, "hunt-1", "episode-1", 1, **kwargs)
+
+    def raw_citation(self):
+        first = self.reader.chain_of_custody("inc-1")[0]
+        self.assertEqual(first["layer"], "raw")
+        return {key: first[key] for key in ("record_id", "source_index", "event_id")}
 
     def write_finding(self, handles, text="Analyst interpretation"):
         return self.store.save_finding(self.reader, lambda: {"operation": "finding.append", "context": CONTEXT},
@@ -78,15 +89,16 @@ class FoundationTest(unittest.TestCase):
             event_window(START.replace(tzinfo=None), 1)
         repeated_hour = datetime(2026, 11, 1, 1, 15, fold=1, tzinfo=ZoneInfo("America/New_York"))
         self.assertEqual(event_window(repeated_hour, 1)[0], repeated_hour.astimezone(UTC) - timedelta(seconds=5))
-        tools = self.tools()
+        tools = self.session().tools
         edge = START + timedelta(seconds=1, milliseconds=125)
         self.assertEqual(tools.search(Search(START, edge)).observations, ())
         self.assertEqual(tools.search(Search(edge, edge + timedelta(microseconds=1))).observations[0].record_id,
                          self.ids[0])
 
     def test_invalid_source_or_clock_does_not_become_a_hunt_observation(self):
-        with self.assertRaises(ValueError):
-            replace(SOURCES[0], index=".ds-wazuh-*")
+        for invalid in (".ds-wazuh-*", "lab/../other", "lab/./other"):
+            with self.subTest(index=invalid), self.assertRaises(ValueError):
+                replace(SOURCES[0], index=invalid)
         for source, raw in zip(SOURCES, RAW):
             with self.subTest(adapter=source.adapter), self.assertRaises(ValueError):
                 normalize(source, "wrong-locator", raw)
@@ -98,7 +110,7 @@ class FoundationTest(unittest.TestCase):
         pending = [r for r in self.reader.chain_of_custody("inc-1") if r["event_id"] == "bad"]
         self.assertEqual([r["layer"] for r in pending], ["raw"])
         self.assertNotIn(pending[0]["record_id"], [r.record_id for r in self.reader.snapshot().iter_records("inc-1")])
-        self.assertEqual(len(self.tools().search(QUERY).observations), 4)
+        self.assertEqual(len(self.session().tools.search(QUERY).observations), 4)
 
     def test_misrouted_bytes_are_quarantined_without_claiming_either_locator(self):
         claimed, actual = SOURCES[:2]
@@ -117,7 +129,7 @@ class FoundationTest(unittest.TestCase):
                          [(claimed.index, native, claimed.collector, digest(delivery), delivery, "unverified_locator")])
         self.assertFalse(any(row["event_id"] == native for row in self.reader.chain_of_custody("inc-1")))
         ctx = CONTEXT | {"data_scope": [claimed.index]}
-        inspect = {"context": ctx, "operation": "evidence.inspect_raw", "purpose": "verify-delivery"}
+        inspect = inspection_grant("verify-delivery", ctx)
         citation = {"source_index": claimed.index, "event_id": native,
                     "record_id": handle((claimed.org, claimed.incident, claimed.index, native), "raw", None, None)}
         with self.assertRaises(PermissionError):
@@ -153,7 +165,7 @@ class FoundationTest(unittest.TestCase):
 
         raw = (Path(__file__).with_name("fixtures") / "wazuh-exec.json").read_bytes()
         record_id = self.store.ingest(source, "evt-exec", raw)
-        result = self.tools().search(replace(QUERY, code="process.exec"))
+        result = self.session().tools.search(replace(QUERY, code="process.exec"))
         self.assertEqual([o.record_id for o in result.observations], [record_id])
         self.assertEqual(normalize(source, "evt-exec", raw).timestamp, "2026-04-01T12:00:05.125000Z")
         syscall = json.loads(raw)
@@ -194,7 +206,7 @@ class FoundationTest(unittest.TestCase):
         rows = [r for r in self.reader.chain_of_custody("inc-1") if r["event_id"] == "retry"]
         self.assertEqual([r["layer"] for r in rows], ["raw", "normalized", "summary"])
         citation = {key: rows[0][key] for key in ("record_id", "source_index", "event_id")}
-        grant = {"operation": "evidence.inspect_raw", "context": CONTEXT, "purpose": "review-retry"}
+        grant = inspection_grant("review-retry")
         self.assertEqual(self.store.inspect_raw(CONTEXT, lambda: grant, citation), original)
 
     def test_retry_revision_and_reopen_preserve_lineage_and_byte_custody(self):
@@ -221,16 +233,85 @@ class FoundationTest(unittest.TestCase):
         citation = {k: raw[k] for k in ("record_id", "source_index", "event_id")}
         with self.assertRaises(PermissionError):
             reopened.inspect_raw(CONTEXT, read_grant, citation)
-        inspection = {"context": CONTEXT, "operation": "evidence.inspect_raw", "purpose": "review-case-1"}
+        inspection = inspection_grant("review-case-1")
         self.assertEqual(reopened.inspect_raw(CONTEXT, lambda: inspection, citation), RAW[0])
         with self.assertRaises(PermissionError):
             reopened.inspect_raw(CONTEXT, lambda: inspection, citation | {"source_index": SOURCES[1].index})
         with self.assertRaises(PermissionError):
             reopened.inspect_raw(CONTEXT | {"user_id": "forged"}, lambda: inspection, citation)
-        self.assertEqual([r[0] for r in reopened.db.execute("SELECT decision FROM raw_inspections ORDER BY rowid")],
-                         ["denied", "allowed", "denied", "denied"])
-        self.assertEqual(reopened.db.execute("SELECT principal FROM raw_inspections ORDER BY rowid DESC LIMIT 1")
-                         .fetchone()[0], CONTEXT["user_id"])
+        rows = reopened.db.execute("SELECT * FROM raw_inspections ORDER BY rowid").fetchall()
+        self.assertEqual([(r["purpose"], r["decision"], r["reason"]) for r in rows], [
+            (None, "denied", "inspection_grant_required"), ("review-case-1", "allowed", "authorized"),
+            ("review-case-1", "denied", "unresolved_record"), ("review-case-1", "denied", "scope_denied"),
+        ])
+        for row in rows:
+            self.assertEqual((row["org"], row["incident"], row["principal"], row["role"]),
+                             ("org-a", "inc-1", "analyst-1", "analyst"))
+            self.assertEqual((row["operation"], row["record_id"]), ("evidence.inspect_raw", raw["record_id"]))
+
+    def test_raw_inspection_requires_authority_claims_at_lookup_and_release(self):
+        citation = self.raw_citation()
+        grant = inspection_grant("verify-case")
+        legacy = {key: grant[key] for key in ("operation", "purpose", "context")}
+        claimed = CONTEXT | {"subject_kind": "human", "channel": "restricted_analyst"}
+        cases = [
+            (CONTEXT, legacy, "human_subject_required"),
+            (claimed, legacy, "human_subject_required"),
+            (CONTEXT, grant | {"subject_kind": "service"}, "human_subject_required"),
+            (CONTEXT, grant | {"channel": "agent"}, "analyst_channel_required"),
+            (CONTEXT, grant | {"grant_version": "unknown"}, "invalid_inspection_grant"),
+            (CONTEXT, grant | {"purpose": ""}, "invalid_inspection_grant"),
+            (claimed, grant, "scope_denied"),
+        ]
+        for request, issued, reason in cases:
+            with self.subTest(reason=reason), self.assertRaisesRegex(PermissionError, "^evidence denied$"):
+                self.store.inspect_raw(request, lambda: issued, citation)
+        changing = iter([grant, grant | {"channel": "agent"}])
+        with self.assertRaisesRegex(PermissionError, "^evidence denied$"):
+            self.store.inspect_raw(CONTEXT, lambda: next(changing), citation)
+        rows = self.store.db.execute("SELECT decision,reason,record_id FROM raw_inspections ORDER BY rowid")
+        reasons = [reason for _, _, reason in cases] + ["grant_changed"]
+        self.assertEqual([tuple(r) for r in rows], [("denied", reason, citation["record_id"]) for reason in reasons])
+
+    def test_raw_inspection_outages_do_not_release_bytes_or_audit_untrusted_text(self):
+        citation = self.raw_citation()
+
+        def unavailable():
+            raise TimeoutError("synthetic authority outage")
+
+        with self.assertRaises(TimeoutError):
+            self.store.inspect_raw(CONTEXT, unavailable, citation | {"record_id": "untrusted log text"})
+        row = self.store.db.execute("""
+            SELECT operation,decision,reason,principal,incident,record_id,purpose FROM raw_inspections
+        """).fetchone()
+        self.assertEqual(tuple(row), ("evidence.inspect_raw", "denied", "authority_unavailable", None, None, None, None))
+        self.store.db.execute("""CREATE TEMP TRIGGER unavailable_audit BEFORE INSERT ON raw_inspections
+                                 BEGIN SELECT RAISE(IGNORE); END""")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "missing raw inspection audit entry"):
+            self.store.inspect_raw(CONTEXT, lambda: inspection_grant("verify-case"), citation)
+        self.assertEqual(self.store.db.execute("SELECT COUNT(*) FROM raw_inspections").fetchone()[0], 1)
+
+    def test_v2_audit_upgrade_preserves_rows_without_inventing_reasons(self):
+        citation = self.raw_citation()
+        self.store.db.executescript("""
+            DROP TABLE raw_inspections;
+            CREATE TABLE raw_inspections (recorded TEXT, org TEXT, incident TEXT, principal TEXT, role TEXT,
+                                          record_id TEXT, purpose TEXT, decision TEXT);
+            PRAGMA user_version=2;
+        """)
+        history = [
+            ("original receipt", "org-a", "inc-1", "analyst-1", "analyst", citation["record_id"], "verify-case", "allowed"),
+            ("other receipt", None, None, None, None, None, None, "denied"),
+        ]
+        with self.store.db:
+            self.store.db.executemany("INSERT INTO raw_inspections VALUES (?,?,?,?,?,?,?,?)", history)
+        upgraded = Store(self.path)
+        self.addCleanup(upgraded.close)
+        self.assertEqual(upgraded.db.execute("PRAGMA user_version").fetchone()[0], 3)
+        self.assertEqual(upgraded.inspect_raw(CONTEXT, lambda: inspection_grant("recheck"), citation), RAW[0])
+        rows = upgraded.db.execute("SELECT * FROM raw_inspections ORDER BY rowid").fetchall()
+        self.assertEqual([tuple(r) for r in rows[:-1]], [(*old, "evidence.inspect_raw", None) for old in history])
+        self.assertEqual((rows[-1]["decision"], rows[-1]["reason"]), ("allowed", "authorized"))
 
     def test_findings_are_append_only_require_authority_and_resolve_every_citation(self):
         with self.assertRaises(ValidationError):
@@ -266,8 +347,8 @@ class FoundationTest(unittest.TestCase):
         both = CONTEXT | {"data_scope": CONTEXT["data_scope"][:2]}
         only_a = both | {"data_scope": both["data_scope"][:1]}
         writer = {"operation": "finding.append", "context": both}
-        hunt = ReadTools(self.store.reader(both, lambda: read_grant(both)), "mixed", "episode", 3)
-        self.assertCountEqual([o.record_id for o in hunt.search(QUERY).observations], self.ids[:2])
+        hunt = HuntSession(self.store.reader(both, lambda: read_grant(both)), "mixed", "episode", 3)
+        self.assertCountEqual([o.record_id for o in hunt.tools.search(QUERY).observations], self.ids[:2])
         text = "Interpretation of the endpoint and audit observations."
         reference = self.store.save_finding(hunt.evidence, lambda: writer, "mixed", text, self.ids[:1])
         reopened = Store(self.path)
@@ -295,7 +376,7 @@ class FoundationTest(unittest.TestCase):
         self.assertEqual(scoped.resolve_finding(single), scoped.finding("only-a"))
 
     def test_hunt_checkpoint_survives_late_ingest_revisions_and_worker_restart(self):
-        old = self.tools()
+        old = self.session()
         records = old.evidence.iter_records("inc-1")
         custody = old.evidence.chain_of_custody("inc-1")
         late = json.dumps(json.loads(RAW[2]) | {"eventID": "late"}).encode()
@@ -304,19 +385,19 @@ class FoundationTest(unittest.TestCase):
         reopened = Store(self.path)
         self.addCleanup(reopened.close)
         reader = reopened.reader(CONTEXT, read_grant)
-        resumed = ReadTools(reader, "hunt-1", "episode-1", 1)
+        resumed = HuntSession(reader, "hunt-1", "episode-1", 1)
         for hunt in (old, resumed):
             with self.assertRaises(PermissionError):
                 retriever("fixed-rag", hunt, [late_id])
         for hunt in (old, resumed):
             self.assertEqual(hunt.evidence.iter_records("inc-1"), records)
             self.assertEqual(hunt.evidence.chain_of_custody("inc-1"), custody)
-            self.assertNotIn(late_id, [o.record_id for o in hunt.search(QUERY).observations])
-        fresh = ReadTools(reader, "next", "episode-2", 1)
-        self.assertIn(late_id, [o.record_id for o in fresh.search(QUERY).observations])
+            self.assertNotIn(late_id, [o.record_id for o in hunt.tools.search(QUERY).observations])
+        fresh = HuntSession(reader, "next", "episode-2", 1)
+        self.assertIn(late_id, [o.record_id for o in fresh.tools.search(QUERY).observations])
         self.assertIn(revision, [r.record_id for r in fresh.evidence.iter_records("inc-1")])
         with self.assertRaisesRegex(ValueError, "checkpoint mismatch"):
-            ReadTools(fresh.evidence, "hunt-1", "episode-1", 1)
+            HuntSession(fresh.evidence, "hunt-1", "episode-1", 1)
         with self.assertRaisesRegex(ValueError, "export requires"):
             reader.iter_records("inc-1")
 
@@ -335,7 +416,7 @@ class FoundationTest(unittest.TestCase):
                     recorded TEXT NOT NULL, PRIMARY KEY(org,incident,id));
             """)
             with legacy:
-                self.tools()
+                self.session()
                 legacy.execute("INSERT INTO hunts SELECT id,binding,used FROM current.hunts")
                 legacy.execute("INSERT INTO findings VALUES ('org-a','inc-1','old','{}','analyst-1','earlier')")
         finally:
@@ -344,10 +425,10 @@ class FoundationTest(unittest.TestCase):
         self.addCleanup(upgraded.close)
         reader = upgraded.reader(CONTEXT, read_grant)
         with self.assertRaisesRegex(ValueError, "no recorded evidence checkpoint"):
-            ReadTools(reader, "hunt-1", "episode-1", 1)
+            HuntSession(reader, "hunt-1", "episode-1", 1)
         with self.assertRaises(PermissionError):
             reader.finding("old")
-        hunt = ReadTools(reader, "new-hunt", "episode-1", 1)
+        hunt = HuntSession(reader, "new-hunt", "episode-1", 1)
         self.assertEqual(hunt.evidence.iter_records("inc-1"), self.reader.snapshot().iter_records("inc-1"))
         self.assertEqual(upgraded.ingest(SOURCES[0], "evt-42", RAW[0]), self.ids[0])
         self.assertEqual(reader.chain_of_custody("inc-1"), self.reader.chain_of_custody("inc-1"))
@@ -359,7 +440,7 @@ class FoundationTest(unittest.TestCase):
         raw = json.dumps(cloud).encode()
         with self.assertRaises(ValueError):
             self.store.ingest(source, "pending", raw)
-        hunt = self.tools()
+        hunt = self.session()
         records = hunt.evidence.iter_records("inc-1")
         custody = hunt.evidence.chain_of_custody("inc-1")
         pending = [r for r in custody if r["event_id"] == "pending"]
@@ -373,7 +454,7 @@ class FoundationTest(unittest.TestCase):
 
     def test_v1_upgrade_retires_unattested_raw_and_preserves_scoped_findings(self):
         reference = self.write_finding(self.ids[:1])
-        self.tools().search(QUERY)
+        self.session().tools.search(QUERY)
         claimed = SOURCES[0]
         native = "v1-unverified"
         locator = (claimed.org, claimed.incident, claimed.index, native)
@@ -411,7 +492,7 @@ class FoundationTest(unittest.TestCase):
         """, (stale,)).fetchone()
         self.assertEqual(tuple(receipt), (wrong_bytes, "original receipt", claimed.collector, "legacy_unverified"))
         self.assertEqual(reader.resolve_finding(reference), self.reader.finding("finding-1"))
-        legacy_hunt = ReadTools(reader, "hunt-1", "episode-1", 1)
+        legacy_hunt = HuntSession(reader, "hunt-1", "episode-1", 1)
         self.assertEqual(len(legacy_hunt.audit("episode-1", 1)), 1)
         with self.assertRaisesRegex(UnverifiedTraceError, "no dispatch receipts"):
             legacy_hunt.iter_queries("episode-1", 1)
@@ -423,15 +504,33 @@ class FoundationTest(unittest.TestCase):
         current = {r["record_id"]: r for r in reader.chain_of_custody("inc-1")}
         raw_id = current[updated]["parent_id"]
         self.assertNotEqual(raw_id, stale)
-        inspect = {"context": CONTEXT, "operation": "evidence.inspect_raw", "purpose": "review-migration"}
+        inspect = inspection_grant("review-migration")
         citation = {"record_id": stale, "source_index": claimed.index, "event_id": native}
         with self.assertRaises(PermissionError):
             upgraded.inspect_raw(CONTEXT, lambda: inspect, citation)
         self.assertEqual(upgraded.inspect_raw(CONTEXT, lambda: inspect, citation | {"record_id": raw_id}), corrected)
         self.assertIn(raw_id, [r.record_id for r in reader.snapshot().iter_records("inc-1")])
 
+    def test_hunter_receives_only_one_bounded_call_in_every_mode(self):
+        session = self.session(max_calls=4)
+        modes = ["fixed-rag", "time-window-only", "active-query-first"]
+        endpoints = [("search", session.tools, "search")]
+        endpoints.extend((mode, retriever(mode, session, self.ids[:1]), "retrieve") for mode in modes)
+        for mode, endpoint, method in endpoints:
+            with self.subTest(mode=mode):
+                self.assertEqual([name for name in dir(endpoint) if not name.startswith("__")], [method])
+                call = getattr(endpoint, method)
+                self.assertIsNone(getattr(call, "__self__", None))
+                self.assertEqual(list(signature(call).parameters), ["query"])
+                with self.assertRaises(TypeError):
+                    call(QUERY, fixed_ids=self.ids)
+                self.assertEqual(call(QUERY).status, Status.OK)
+        self.assertEqual(session.tools.search(QUERY).status, Status.BUDGET)
+        self.assertEqual([e.strategy for e in session.audit("episode-1", 1)], ["search", *modes, "search"])
+
     def test_wazuh_and_zeek_search_limits_sanitization_and_errors(self):
-        tools = self.tools(max_calls=6)
+        session = self.session(max_calls=6)
+        tools = session.tools
         schema = evidence.SCHEMA.evolve(schema={"$ref": "#/$defs/modelMessage"})
         for code, expected in (("network.flow", self.ids[-1]), ("process.start", self.ids[0])):
             result = tools.search(replace(QUERY, code=code))
@@ -445,35 +544,35 @@ class FoundationTest(unittest.TestCase):
             rejected = tools.search(invalid)
             self.assertEqual((rejected.status, rejected.observations), (Status.INVALID, ()))
         self.assertEqual(tools.search(QUERY).status, Status.BUDGET)
-        trace = tools.audit("episode-1", 1)
+        trace = session.audit("episode-1", 1)
         self.assertEqual([entry.status for entry in trace], ["ok"] * 3 + ["invalid_request"] * 3 + ["budget_exhausted"])
         self.assertNotIn("private-log-text", str(trace))
         with self.assertRaisesRegex(ValueError, "trace-grep unverified"):
-            tools.iter_queries("episode-1", 1)
+            session.iter_queries("episode-1", 1)
         with self.assertRaisesRegex(UnverifiedTraceError, "rollout binding mismatch"):
-            tools.audit("episode-1", 2)
+            session.audit("episode-1", 2)
 
     def test_fixed_rag_rechecks_all_pinned_ids_and_uses_the_same_budget(self):
-        tools = self.tools(max_calls=3)
+        session = self.session(max_calls=3)
         with self.assertRaises(PermissionError):
-            retriever("fixed-rag", tools, [self.ids[0], "missing"])
-        fixed = retriever("fixed-rag", tools, self.ids[:2])
+            retriever("fixed-rag", session, [self.ids[0], "missing"])
+        fixed = retriever("fixed-rag", session, self.ids[:2])
         query = replace(QUERY, code="network.flow", limit=1)
         self.assertEqual(fixed.retrieve(query).observations[0].record_id, self.ids[0])
-        active = retriever("active-query-first", tools)
+        active = retriever("active-query-first", session)
         self.assertEqual(active.retrieve(query).observations[0].record_id, self.ids[-1])
         # The second pinned record must be checked even though the limit is one.
         with self.store.db:
             self.store.db.execute("UPDATE records SET payload=? WHERE id=?", (b"corrupt", self.ids[1]))
         self.assertEqual(fixed.retrieve(query).status, Status.INTEGRITY)
         self.assertEqual(fixed.retrieve(query).status, Status.BUDGET)
-        trace = tools.iter_queries("episode-1", 1)
+        trace = session.iter_queries("episode-1", 1)
         self.assertEqual([e.strategy for e in trace[:2]], ["fixed-rag", "active-query-first"])
         self.assertEqual(trace[2].result_ids, ())
         self.assertEqual(json.loads(trace[1].query), query.parameters())
         self.grant = None
         with self.assertRaises(PermissionError):
-            tools.iter_queries("episode-1", 1)
+            session.iter_queries("episode-1", 1)
 
     def test_fixed_context_survives_competing_workers_and_restart_in_order(self):
         orders = [tuple(self.ids[:2]), tuple(reversed(self.ids[:2]))]
@@ -481,15 +580,15 @@ class FoundationTest(unittest.TestCase):
         def register(order):
             store = Store(self.path)
             try:
-                tools = ReadTools(store.reader(CONTEXT, read_grant), "fixed-hunt", "episode", 7)
+                session = HuntSession(store.reader(CONTEXT, read_grant), "fixed-hunt", "episode", 7)
                 try:
-                    result = retriever("fixed-rag", tools, order).retrieve(QUERY)
+                    result = retriever("fixed-rag", session, order).retrieve(QUERY)
                     return tuple(o.record_id for o in result.observations)
                 except ValueError as error:
                     self.assertIn("differs from the registered order", str(error))
                     return None
                 finally:
-                    tools.finish_worker()
+                    session.finish_worker()
             finally:
                 store.close()
 
@@ -497,21 +596,21 @@ class FoundationTest(unittest.TestCase):
             attempts = list(pool.map(register, orders))
         self.assertEqual(attempts.count(None), 1)
         winner, = (order for order in attempts if order is not None)
-        resumed = ReadTools(self.reader, "fixed-hunt", "episode", 7)
+        resumed = HuntSession(self.reader, "fixed-hunt", "episode", 7)
         self.assertEqual(tuple(o.record_id for o in retriever("fixed-rag", resumed).retrieve(QUERY).observations),
                          winner)
         with self.assertRaisesRegex(ValueError, "differs"):
             retriever("fixed-rag", resumed, [])
         self.assertEqual([entry.result_ids for entry in resumed.iter_queries("episode", 7)], [winner, winner])
-        late = self.tools()
-        late.search(QUERY)
+        late = self.session()
+        late.tools.search(QUERY)
         with self.assertRaisesRegex(ValueError, "before the first call"):
             retriever("fixed-rag", late, winner)
 
     def test_time_only_comparator_shares_window_order_and_budget_but_omits_code(self):
         snapshot = self.reader.snapshot()
-        filtered = ReadTools(snapshot, "filtered", "paired", 1, max_calls=2)
-        baseline = ReadTools(snapshot, "time-only", "paired", 1, max_calls=2)
+        filtered = HuntSession(snapshot, "filtered", "paired", 1, max_calls=2)
+        baseline = HuntSession(snapshot, "time-only", "paired", 1, max_calls=2)
         active = retriever("active-query-first", filtered)
         time_only = retriever("time-window-only", baseline)
         cue = replace(QUERY, code="process.start", limit=4)
@@ -534,27 +633,28 @@ class FoundationTest(unittest.TestCase):
             return None if calls >= 5 else read_grant()
 
         self.reader._grant = revoke
-        tools = self.tools()
+        session = self.session()
+        tools = session.tools
         result = tools.search(replace(QUERY, limit=1))
         self.assertEqual((result.status, result.observations), (Status.DENIED, ()))
-        tools.evidence._grant = read_grant
+        session.evidence._grant = read_grant
         with self.store.db:
             self.store.db.execute("UPDATE records SET payload=? WHERE id=?", (b"changed", self.ids[0]))
         self.assertEqual(tools.search(replace(QUERY, code="process.start")).status, Status.INTEGRITY)
-        tools.evidence._grant = lambda: (_ for _ in ()).throw(TimeoutError())
+        session.evidence._grant = lambda: (_ for _ in ()).throw(TimeoutError())
         self.assertEqual(tools.search(QUERY).status, Status.TIMEOUT)
         self.store.close()
         self.assertEqual(tools.search(QUERY).status, Status.UNAVAILABLE)
 
     def test_parallel_workers_and_restarts_cannot_reset_the_hunt_budget(self):
-        coordinator = self.tools(max_calls=2)
+        coordinator = self.session(max_calls=2)
 
         def call(_):
             store = Store(self.path)
             try:
-                tools = ReadTools(store.reader(CONTEXT, read_grant), "hunt-1", "episode-1", 1, max_calls=2)
-                result = retriever("active-query-first", tools).retrieve(QUERY)
-                tools.finish_worker()
+                session = HuntSession(store.reader(CONTEXT, read_grant), "hunt-1", "episode-1", 1, max_calls=2)
+                result = retriever("active-query-first", session).retrieve(QUERY)
+                session.finish_worker()
                 return result.status
             finally:
                 store.close()
@@ -564,7 +664,7 @@ class FoundationTest(unittest.TestCase):
         self.assertEqual(statuses.count(Status.OK), 2)
         self.assertEqual(statuses.count(Status.BUDGET), 6)
         with self.assertRaises(PermissionError):
-            self.tools(max_calls=50)
+            self.session(max_calls=50)
         self.assertEqual(len(coordinator.iter_queries("episode-1", 1)), 8)
 
 

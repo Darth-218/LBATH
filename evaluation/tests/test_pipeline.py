@@ -103,6 +103,48 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(again, self.scorecard)
 
 
+class DiagnosticsTests(unittest.TestCase):
+    def _rollout_diagnostics(self, document: dict, episode_index: int, seed: int) -> dict:
+        scorecard = score(document)
+        rollout = next(
+            row
+            for row in scorecard["episodes"][episode_index]["per_rollout_metrics"]
+            if row["seed"] == seed
+        )
+        return rollout["diagnostics"]
+
+    def test_duplicate_flags_do_not_change_diagnostics(self) -> None:
+        # Finding N15: credit collapses repeated flags, so diagnostics must use
+        # the same distinct list instead of the raw flags.
+        document = load_fixture_document()
+        baseline = self._rollout_diagnostics(document, 0, 11)
+        first = document["episodes"][0]["rollouts"][0]["flags"][0]
+        document["episodes"][0]["rollouts"][0]["flags"] = [
+            copy.deepcopy(first) for _ in range(6)
+        ] + document["episodes"][0]["rollouts"][0]["flags"][1:]
+
+        repeated = self._rollout_diagnostics(document, 0, 11)
+
+        self.assertEqual(baseline["precision"], 1.0)
+        self.assertEqual(baseline["flags_per_episode"], 2)
+        self.assertEqual(repeated, baseline)
+
+    def test_duplicates_do_not_consume_review_budget(self) -> None:
+        # Finding N15: 55 copies of a high-confidence benign flag used to fill
+        # the B = 50 review budget and push a lower-confidence true flag out.
+        document = load_fixture_document()
+        rollout = document["episodes"][0]["rollouts"][0]
+        benign = {"record_id": "r4", "tactic": None, "confidence": 0.9}
+        true_flag = {"record_id": "r1", "tactic": "Initial Access", "confidence": 0.5}
+        rollout["flags"] = [dict(benign) for _ in range(55)] + [true_flag]
+
+        diagnostics = self._rollout_diagnostics(document, 0, 11)
+
+        self.assertEqual(diagnostics["flags_per_episode"], 2)
+        self.assertEqual(diagnostics["precision"], 0.5)
+        self.assertEqual(diagnostics["precision_at_budget"], 0.5)
+
+
 class LeakageTests(unittest.TestCase):
     def test_ground_truth_identifier_in_a_query_invalidates_the_run(self) -> None:
         document = load_fixture_document()

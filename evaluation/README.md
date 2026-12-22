@@ -4,8 +4,9 @@ The evaluator turns one frozen run into one `SCORECARD-v1` scorecard. It is the
 thing that makes C1–C4 in [`paper/method.md`](../paper/method.md) measurable, and
 the thing every paper table in `results/` is generated from.
 
-**Status.** The scoring core is implemented and tested (44 unit/end-to-end
-tests). What remains for #12 is not code but the parts that depend on phases 1
+**Status.** The scoring core is implemented and tested (46 unit/end-to-end
+tests; `.github/workflows/evaluator.yml` runs them on every change to
+`evaluation/**`). What remains for #12 is not code but the parts that depend on phases 1
 and 3: the TTP corpus (#13), the run harness that writes bundles, and the
 figures. See [§8](#8-what-is-deliberately-not-here).
 
@@ -141,8 +142,15 @@ changes a number).
    over episode-rollouts). `steps_total` / `steps_covered` are (step × rollout)
    coverage opportunities, so both stay integers as the schema requires and the
    ratio stays meaningful as coverage.
-5. **`precision_at_budget` ranks flags by the confidence the hunter reported.**
-   A flag without confidence sorts at `0.0`, which is conservative.
+5. **`precision_at_budget` is a recall diagnostic, not a precision value.** The
+   scorecard field keeps its frozen name, but the value is the graded recall
+   achievable within the top `B = 50` distinct flags ranked by the confidence
+   the hunter reported (a flag without confidence sorts at `0.0`, which is
+   conservative). Do not compare it with `precision`. `precision`, `f1`,
+   `flags_per_episode`, and the budget ranking all use the same deduplicated
+   flag list as credit assignment, so repeating a flag cannot inflate them.
+   `flagged_events` in the episode payload is the one exception: the schema
+   defines it as the raw count before deduplication.
 6. **An unresolvable citation is a bundle error, not a soft zero.** A flag or
    finding that cites a `record_id` absent from the snapshot aborts scoring with
    the episode, seed, and id named. Silently scoring it would hide an evidence
@@ -184,10 +192,11 @@ changes a number).
 ## 7. Verification
 
 ```bash
-# 44 tests: ladder, duplicate collapsing, assignment optimality, aggregation,
-# pooled per-tactic recall, regret, leakage, bundle integrity (metadata
-# conflicts, query counts, actions, GT errors), CLI error paths,
-# single-episode bars, end-to-end schema validity, determinism
+# 46 tests: ladder, duplicate collapsing, assignment optimality, aggregation,
+# pooled per-tactic recall, diagnostics after deduplication, regret, leakage,
+# bundle integrity (metadata conflicts, query counts, actions, GT errors), CLI
+# error paths, single-episode bars, end-to-end schema validity, determinism
+# (CI: .github/workflows/evaluator.yml)
 python -m unittest discover -s evaluation -t evaluation
 
 # score the synthetic fixture (not a measurement)

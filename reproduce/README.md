@@ -39,11 +39,13 @@ From a fresh clone, with no state outside the repository:
 ```sh
 git clone https://github.com/Darth-218/LBATH.git
 cd LBATH
-nix-shell --run "python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml"
+python3.12 -m pip install jsonschema PyYAML
+python3.12 reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
 ```
 
-The repository's `nix-shell` provides the Python interpreter and dependencies
-recorded in the manifest. Expected output:
+The manifest was recorded with Python 3.12 (`3.12.10`) and `jsonschema`
+`4.26.0`. A different 3.12.x patch only warns; a different Python major.minor
+fails. If you use `nix-shell`, it must provide Python 3.12. Expected output:
 
 ```
 ok    command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
@@ -54,7 +56,7 @@ ok    ground-truth digest: matches manifest
 ok    experiment id: bundle says E900-evaluator-fixture
 ok    code commit: HEAD <commit>
 ok    evaluator version: 0.1.0 (recorded 0.1.0)
-ok    python version: 3.13.12 (recorded 3.13.12)
+ok    python version: 3.12.10 (recorded 3.12.10)
 ok    scorecard hash: 1b11fb5a...
 PASS  reproduced 1b11fb5a...
 ```
@@ -78,7 +80,9 @@ and cannot point outside the checkout it claims to describe.
 directory, excluding `__pycache__`, is listed as `{"path": <POSIX relative
 path>, "sha256": <file hash>}`, the list is sorted by path, serialized as JSON
 with sorted keys and no whitespace, and hashed. Sorting makes it independent of
-filesystem order; hashing JSON keeps the file boundary explicit.
+filesystem order; hashing JSON keeps the file boundary explicit. File hashes
+normalize CRLF to LF, so a Windows checkout hashes the same as the Linux CI
+checkout.
 
 **Canonical scorecard**: the scorecard as written, with `audit.generated_at`
 removed, serialized as JSON with sorted keys and no whitespace, hashed. The
@@ -195,7 +199,8 @@ synthetic leak samples on purpose. A file named explicitly is always scanned.
 
 Delivered here: the manifest format, the verifier, the publication gates, and a
 committed manifest proving the loop works on the synthetic fixture. The suite is
-32 tests (`python -m unittest discover -s reproduce -t reproduce`).
+34 tests (`python -m unittest discover -s reproduce/tests -t reproduce`), and
+`.github/workflows/reproduce.yml` runs it with the fixture verifier in CI.
 
 `verify.py` prints `FAIL` for every bad input — a bundle, a scorecard, or a
 ground-truth file the evaluator rejects — and never a traceback, so it can be

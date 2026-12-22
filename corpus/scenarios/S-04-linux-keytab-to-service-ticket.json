@@ -1,0 +1,108 @@
+{
+  "scenario_version": 1,
+  "scenario_id": "S-04-linux-keytab-to-service-ticket",
+  "title": "Linux: keytab file exposure to service ticket abuse",
+  "split": "dev",
+  "suites": ["open-ended", "alert-seeded"],
+  "tenant": { "id": "TEN-104", "timezone": "UTC" },
+  "time_window": {
+    "start": "2026-04-06T09:00:00Z",
+    "end": "2026-04-06T13:00:00Z"
+  },
+  "platforms": ["linux"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Credential Access",
+      "technique": { "id": "T1552.001", "name": "Credentials In Files" },
+      "event_ids": ["m1"],
+      "context_event_ids": ["c1"],
+      "platform": "linux"
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Credential Access",
+      "technique": { "id": "T1558.003", "name": "Kerberoasting" },
+      "event_ids": ["m2"],
+      "context_event_ids": [],
+      "platform": "linux"
+    },
+    {
+      "step_id": "s3",
+      "tactic": "Discovery",
+      "technique": { "id": "T1087.001", "name": "Local Account" },
+      "event_ids": ["m3"],
+      "context_event_ids": [],
+      "platform": "linux"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "c1",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-04",
+      "timestamp": "2026-04-06T09:16:00Z",
+      "summary": "A service account outside its usual login window authenticated to the application node",
+      "role": "context"
+    },
+    {
+      "event_id": "m1",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-04",
+      "timestamp": "2026-04-06T09:18:00Z",
+      "summary": "Kerberos keytab file opened by a process that is not the owning service account",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-04",
+      "timestamp": "2026-04-06T09:40:00Z",
+      "summary": "Service ticket request with a weak encryption type from an account that never requests one",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m3",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-04",
+      "timestamp": "2026-04-06T10:02:00Z",
+      "summary": "Account enumeration command listing every local user on the application node",
+      "role": "malicious"
+    },
+    {
+      "event_id": "b1",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-05",
+      "timestamp": "2026-04-06T10:30:00Z",
+      "summary": "Cron job ran the nightly metrics collector on an unrelated application node",
+      "role": "benign"
+    },
+    {
+      "event_id": "b2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "app-06",
+      "timestamp": "2026-04-06T11:11:00Z",
+      "summary": "Configuration management agent applied an approved baseline policy",
+      "role": "benign"
+    }
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "authored_by": "OmarHesham2356 (Dofda3)",
+    "authored_at": "2026-12-05",
+    "method": "Authored from the MITRE ATT&CK technique descriptions; no real telemetry, host, account, or credential was used or derived.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1552/001/",
+      "https://attack.mitre.org/techniques/T1558/003/",
+      "https://attack.mitre.org/techniques/T1087/001/"
+    ],
+    "license": "CC-BY-4.0",
+    "contains_real_telemetry": false
+  }
+}

@@ -17,7 +17,7 @@ from time import perf_counter
 from telemetry.normalize import UTC, Source, encode, event_window, utc_text
 from telemetry.retrieval import pin_context, retriever
 from telemetry.store import Store
-from telemetry.tools import ReadTools, Search, Status
+from telemetry.tools import HuntSession, Search, Status
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "telemetry/tests/fixtures/sources.jsonl"
@@ -117,12 +117,12 @@ def run_split(store, split, seed):
     fixed_setup_seconds = perf_counter() - setup_timer
     metrics, observations, timings = [], [], {}
     for mode in MODES:
-        tools = ReadTools(reader, f"{split.name}/{mode}", split.name, seed, max_calls=len(queries))
-        strategy = retriever(mode, tools, fixed)
+        session = HuntSession(reader, f"{split.name}/{mode}", split.name, seed, max_calls=len(queries))
+        strategy = retriever(mode, session, fixed)
         timer = perf_counter()
         results = [strategy.retrieve(query) for query in queries]
         timings[mode] = perf_counter() - timer
-        trace = tools.iter_queries(split.name, seed)
+        trace = session.iter_queries(split.name, seed)
         # Only the offline scorer receives the key. Score the right handle for each cue.
         matched = returned = errors = 0
         for query, expected, result, entry in zip(queries, answer_key, results, trace, strict=True):

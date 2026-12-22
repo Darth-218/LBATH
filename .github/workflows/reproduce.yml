@@ -1,0 +1,32 @@
+name: reproduce
+
+on:
+  pull_request:
+    paths: &reproduce_paths
+      - ".github/workflows/reproduce.yml"
+      - "reproduce/**"
+      - "evaluation/**"
+  push:
+    branches: [main]
+    paths: *reproduce_paths
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: verify.py compares the recorded commit with HEAD.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reproduction dependencies
+        run: python -m pip install jsonschema PyYAML
+      - name: Reproduce the committed fixture scorecard
+        run: python -B reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
+      - name: Reproduction suite and leakage audit tests
+        run: python -B -m unittest discover -s reproduce/tests -t reproduce

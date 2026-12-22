@@ -1,0 +1,108 @@
+{
+  "scenario_version": 1,
+  "scenario_id": "S-05-cloud-console-login-to-bucket-collection",
+  "title": "Cloud: console sign-in to access key and bucket collection",
+  "split": "dev",
+  "suites": ["open-ended", "alert-seeded"],
+  "tenant": { "id": "TEN-105", "timezone": "UTC" },
+  "time_window": {
+    "start": "2026-04-20T06:00:00Z",
+    "end": "2026-04-20T10:00:00Z"
+  },
+  "platforms": ["cloud"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Initial Access",
+      "technique": { "id": "T1078.004", "name": "Cloud Accounts" },
+      "event_ids": ["m1"],
+      "context_event_ids": ["c1"],
+      "platform": "cloud"
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Persistence",
+      "technique": { "id": "T1098.001", "name": "Additional Cloud Credentials" },
+      "event_ids": ["m2"],
+      "context_event_ids": [],
+      "platform": "cloud"
+    },
+    {
+      "step_id": "s3",
+      "tactic": "Collection",
+      "technique": { "id": "T1530", "name": "Data from Cloud Storage" },
+      "event_ids": ["m3"],
+      "context_event_ids": [],
+      "platform": "cloud"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "c1",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-04-20T06:10:00Z",
+      "summary": "Identity provider recorded a successful federation assertion for a service account user",
+      "role": "context"
+    },
+    {
+      "event_id": "m1",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-04-20T06:12:00Z",
+      "summary": "Console sign-in for a service account user from an address the account never used",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m2",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-04-20T06:20:00Z",
+      "summary": "Long-lived access key created for a user that no deployment pipeline manages",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m3",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-04-20T06:35:00Z",
+      "summary": "Object list and read against a bucket the identity had never accessed before",
+      "role": "malicious"
+    },
+    {
+      "event_id": "b1",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-04-20T07:05:00Z",
+      "summary": "Autoscaling group launched a replacement instance during scheduled maintenance",
+      "role": "benign"
+    },
+    {
+      "event_id": "b2",
+      "platform": "cloud",
+      "source": "cloudtrail",
+      "host": "cloud-api",
+      "timestamp": "2026-04-20T08:00:00Z",
+      "summary": "Nightly snapshot schedule ran for the database volume as configured",
+      "role": "benign"
+    }
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "authored_by": "OmarHesham2356 (Dofda3)",
+    "authored_at": "2026-12-05",
+    "method": "Authored from the MITRE ATT&CK technique descriptions; no real telemetry, host, account, or credential was used or derived.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1078/004/",
+      "https://attack.mitre.org/techniques/T1098/001/",
+      "https://attack.mitre.org/techniques/T1530/"
+    ],
+    "license": "CC-BY-4.0",
+    "contains_real_telemetry": false
+  }
+}

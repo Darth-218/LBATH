@@ -1,0 +1,27 @@
+name: evaluator
+
+on:
+  pull_request:
+    paths: &evaluator_paths
+      - ".github/workflows/evaluator.yml"
+      - "evaluation/**"
+      - "artifacts/scorecard-v1/**"
+  push:
+    branches: [main]
+    paths: *evaluator_paths
+
+permissions:
+  contents: read
+
+jobs:
+  evaluator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install evaluator dependencies
+        run: python -m pip install jsonschema
+      - name: Run evaluator tests
+        run: python -B -m unittest discover -s evaluation -t evaluation

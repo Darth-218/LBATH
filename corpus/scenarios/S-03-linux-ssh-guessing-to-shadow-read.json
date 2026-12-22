@@ -1,0 +1,117 @@
+{
+  "scenario_version": 1,
+  "scenario_id": "S-03-linux-ssh-guessing-to-shadow-read",
+  "title": "Linux: SSH password guessing to password database read",
+  "split": "dev",
+  "suites": ["open-ended", "alert-seeded"],
+  "tenant": { "id": "TEN-103", "timezone": "UTC" },
+  "time_window": {
+    "start": "2026-03-16T22:00:00Z",
+    "end": "2026-03-17T02:00:00Z"
+  },
+  "platforms": ["linux"],
+  "steps": [
+    {
+      "step_id": "s1",
+      "tactic": "Initial Access",
+      "technique": { "id": "T1110.001", "name": "Password Guessing" },
+      "event_ids": ["m1"],
+      "context_event_ids": ["c1"],
+      "platform": "linux"
+    },
+    {
+      "step_id": "s2",
+      "tactic": "Persistence",
+      "technique": { "id": "T1098.004", "name": "SSH Authorized Keys" },
+      "event_ids": ["m2"],
+      "context_event_ids": [],
+      "platform": "linux"
+    },
+    {
+      "step_id": "s3",
+      "tactic": "Credential Access",
+      "technique": { "id": "T1003.008", "name": "/etc/passwd and /etc/shadow" },
+      "event_ids": ["m3"],
+      "context_event_ids": ["c2"],
+      "platform": "linux"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "c1",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "web-01",
+      "timestamp": "2026-03-16T22:12:00Z",
+      "summary": "Secure shell daemon recorded a burst of connection attempts from one source address",
+      "role": "context"
+    },
+    {
+      "event_id": "m1",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "web-01",
+      "timestamp": "2026-03-16T22:14:00Z",
+      "summary": "Repeated failed secure shell authentications for unrelated accounts from the same address",
+      "role": "malicious"
+    },
+    {
+      "event_id": "m2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "web-01",
+      "timestamp": "2026-03-16T22:30:00Z",
+      "summary": "Authorized keys file written for the deployment user outside a configuration deployment",
+      "role": "malicious"
+    },
+    {
+      "event_id": "c2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "web-01",
+      "timestamp": "2026-03-16T23:04:00Z",
+      "summary": "Privilege escalation command executed through the sudo binary by the deployment user",
+      "role": "context"
+    },
+    {
+      "event_id": "m3",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "web-01",
+      "timestamp": "2026-03-16T23:05:00Z",
+      "summary": "Password database file opened for reading by a process that never needs account hashes",
+      "role": "malicious"
+    },
+    {
+      "event_id": "b1",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "db-02",
+      "timestamp": "2026-03-16T23:40:00Z",
+      "summary": "Log rotation completed for the database service during its maintenance window",
+      "role": "benign"
+    },
+    {
+      "event_id": "b2",
+      "platform": "linux",
+      "source": "auditd",
+      "host": "web-03",
+      "timestamp": "2026-03-17T00:20:00Z",
+      "summary": "Package manager installed a queued security update on an unrelated web node",
+      "role": "benign"
+    }
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "authored_by": "OmarHesham2356 (Dofda3)",
+    "authored_at": "2026-12-05",
+    "method": "Authored from the MITRE ATT&CK technique descriptions; no real telemetry, host, account, or credential was used or derived.",
+    "references": [
+      "https://attack.mitre.org/techniques/T1110/001/",
+      "https://attack.mitre.org/techniques/T1098/004/",
+      "https://attack.mitre.org/techniques/T1003/008/"
+    ],
+    "license": "CC-BY-4.0",
+    "contains_real_telemetry": false
+  }
+}
