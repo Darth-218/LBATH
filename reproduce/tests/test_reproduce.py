@@ -67,6 +67,21 @@ class DirectoryDigestTest(unittest.TestCase):
 
             self.assertNotEqual(before, verify.directory_digest(Path(root)))
 
+    def test_crlf_and_lf_hash_the_same(self) -> None:
+        # A Windows checkout has CRLF; CI has LF. Both must match the manifest.
+        with tempfile.TemporaryDirectory() as lf_root, tempfile.TemporaryDirectory() as crlf_root:
+            (Path(lf_root) / "episode.json").write_bytes(b'{"episode_id": "e-01"}\n')
+            (Path(crlf_root) / "episode.json").write_bytes(b'{"episode_id": "e-01"}\r\n')
+
+            self.assertEqual(
+                verify.sha256_file(Path(lf_root) / "episode.json"),
+                verify.sha256_file(Path(crlf_root) / "episode.json"),
+            )
+            self.assertEqual(
+                verify.directory_digest(Path(lf_root)),
+                verify.directory_digest(Path(crlf_root)),
+            )
+
 
 class CanonicalScorecardTest(unittest.TestCase):
     def test_ignores_generated_at_only(self) -> None:
