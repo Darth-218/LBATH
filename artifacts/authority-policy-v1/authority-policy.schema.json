@@ -291,7 +291,163 @@
       "minItems": 14,
       "maxItems": 14,
       "uniqueItems": true,
-      "description": "One row per ATT&CK Enterprise tactic. Windows are in seconds; default must not exceed max (checked by the checked-in validator).",
+      "description": "One row per ATT&CK Enterprise tactic. The v1 stage-window numbers are pinned with const; changing them requires AUTHORITY-v2. default must not exceed max (checked by the checked-in validator).",
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "reconnaissance" },
+              "default_window_seconds": { "const": 86400 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "resource-development" },
+              "default_window_seconds": { "const": 86400 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "initial-access" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "execution" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "persistence" },
+              "default_window_seconds": { "const": 86400 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "privilege-escalation" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "defense-evasion" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "credential-access" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "discovery" },
+              "default_window_seconds": { "const": 86400 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "lateral-movement" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "collection" },
+              "default_window_seconds": { "const": 86400 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "command-and-control" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "exfiltration" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 604800 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "tactic": { "const": "impact" },
+              "default_window_seconds": { "const": 3600 },
+              "max_window_seconds": { "const": 86400 }
+            },
+            "required": ["tactic", "default_window_seconds", "max_window_seconds"]
+          }
+        }
+      ],
       "items": {
         "type": "object",
         "additionalProperties": false,

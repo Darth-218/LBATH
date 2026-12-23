@@ -46,19 +46,20 @@ are never pooled with a different one.
   `false`; `deny_by_default` is `true`.
 - `production_fallback` is `deny`, so a missing or failed sandbox cannot silently become a
   production action.
-- The v1 budgets, the 900-second approval TTL, and the four-expansion cap are pinned with `const`.
-  A relaxed value cannot validate without a version bump. Reflection budgets live only in
-  `budgets`; the critic names `budgets` as their source and does not duplicate them.
-- There are exactly 14 ATT&CK-stage rows, each with a default window, a maximum window, target
-  granularity, and the tiers allowed at that stage.
+- The v1 budgets, the 900-second approval TTL, the four-expansion cap, and the 14 ATT&CK
+  stage-window defaults/maxima are pinned with `const`. A relaxed value cannot validate without a
+  version bump. Reflection budgets live only in `budgets`; the critic names `budgets` as their
+  source and does not duplicate them.
+- There are exactly 14 ATT&CK-stage rows, each pinned to its v1 tactic, default/max window, target
+  granularity, and allowed tiers.
 - `prohibited` is exactly the eleven v1 prohibitions. Removing, replacing, or relaxing one fails
   validation, so "unsandboxed autonomous SOAR is ruled out" is enforced, not just stated.
 - Approval binding includes every tactic context it names, and the audit fields include
   `org_id`, `user_id`, `data_scope`, `tactic_context`, and `policy_hash`, so an authority decision
   can never be separated from its evidence scope, tactics, or the exact policy instance.
 
-The schema cannot express every relation (for example, `default_window_seconds <=
-max_window_seconds`), so the checked-in validator below asserts the remaining invariants.
+The schema cannot express every relation cleanly, so the checked-in validator below also asserts
+cross-field invariants (for example, cumulative tier sets and window ordering).
 
 ## Validating
 
@@ -67,9 +68,9 @@ python artifacts/authority-policy-v1/validate.py
 ```
 
 `validate.py` checks the schema metaschema, validates `example-policy.json`, asserts the
-cross-field invariants, and runs negative controls for every enforced rule. CI runs it in
-`.github/workflows/docs.yml`, and `scripts/check.sh docs` runs it locally. Do not hand-run a
-shorter snippet and call the contract verified.
+cross-field invariants, and runs negative controls that must be rejected by schema or semantic
+validation. CI runs it in `.github/workflows/docs.yml`, and `scripts/check.sh docs` runs it
+locally. Do not hand-run a shorter snippet and call the contract verified.
 
 ## Changing the policy
 

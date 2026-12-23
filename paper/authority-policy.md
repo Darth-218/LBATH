@@ -355,9 +355,10 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
   `AUTHORITY-v2`, a new `artifacts/authority-policy-v2/`, and a changelog entry. Results keep the
   version they ran under and are never pooled across versions.
 - **Frozen values.** The 50/75/900-second envelope, the 3-round critic, the 900-second approval
-  TTL, the four-expansion cap, and the stage windows are v1 decisions. The numeric values are
-  pinned with `const` in the schema, so a relaxed instance cannot validate as `AUTHORITY-v1`.
-  #24 may propose revisions with cost and latency evidence; until then they are fixed.
+  TTL, the four-expansion cap, and the 14 ATT&CK stage-window defaults/maxima are v1 decisions.
+  These numeric values are pinned with `const` in the schema (and checked by the validator), so a
+  relaxed instance cannot validate as `AUTHORITY-v1`. #24 may propose revisions with cost and
+  latency evidence; until then they are fixed.
 - **Sandbox implementation.** This contract requires a sandbox but does not choose the
   technology. That decision belongs to the system harness and must satisfy §5.2.
 - **Second approver.** A second analyst for high-blast-radius containment is deliberately
@@ -372,3 +373,4 @@ The following are **prohibited in v1**, regardless of confidence, approval, or p
 | `AUTHORITY-v1` | 2026-12-02 | Initial contract: three tiers, approval + sandbox gate, budgets, stage windows, prohibitions, audit. |
 | `AUTHORITY-v1` | 2026-12-08 | Clarified that authority never widens evidence scope; added `org_id`, `user_id`, and `data_scope` to the required audit fields. |
 | `AUTHORITY-v1` | 2026-12-08 | Hardened review fixes: per-tier action enums, a `contain.rollback` exemption with the original `approval_id`, `const`-pinned v1 budgets/TTL/expansions and exact prohibitions, single-source reflection budgets, and `tactic_context` plus `policy_hash` audit fields. |
+| `AUTHORITY-v1` | 2026-12-23 | Pinned the 14 ATT&CK stage-window defaults/maxima as `const` in schema and validator, and extended negative controls to cover semantic invariants. |

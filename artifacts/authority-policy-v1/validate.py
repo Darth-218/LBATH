@@ -34,6 +34,23 @@ CANONICAL_PROHIBITIONS = {
     "Silent policy change without a version bump",
 }
 
+CANONICAL_STAGE_WINDOWS = {
+    "reconnaissance": (86400, 604800),
+    "resource-development": (86400, 604800),
+    "initial-access": (3600, 86400),
+    "execution": (3600, 86400),
+    "persistence": (86400, 604800),
+    "privilege-escalation": (3600, 86400),
+    "defense-evasion": (3600, 86400),
+    "credential-access": (3600, 86400),
+    "discovery": (86400, 604800),
+    "lateral-movement": (3600, 86400),
+    "collection": (86400, 604800),
+    "command-and-control": (3600, 604800),
+    "exfiltration": (3600, 604800),
+    "impact": (3600, 86400),
+}
+
 
 def load() -> tuple[dict, dict]:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -48,11 +65,19 @@ def semantic_errors(doc: dict) -> list[str]:
     rows = doc["attack_stage_windows"]
     if len({row["tactic"] for row in rows}) != 14:
         errors.append("attack_stage_windows must name 14 unique tactics")
+    seen = {row["tactic"] for row in rows}
+    if seen != set(CANONICAL_STAGE_WINDOWS):
+        errors.append("attack_stage_windows must name the 14 canonical v1 tactics")
     for row in rows:
         if row["default_window_seconds"] > row["max_window_seconds"]:
             errors.append(
                 f"{row['tactic']}: default_window_seconds exceeds max_window_seconds"
             )
+        expected = CANONICAL_STAGE_WINDOWS.get(row["tactic"])
+        if expected is None:
+            continue
+        if (row["default_window_seconds"], row["max_window_seconds"]) != expected:
+            errors.append(f"{row['tactic']}: stage windows must match the pinned v1 values")
 
     tiers = doc["tiers"]
     read = set(tiers["read-only"]["allowed_actions"])
@@ -159,13 +184,18 @@ def main() -> int:
         ("agent may approve", lambda d: d["approval"].__setitem__("agent_may_approve", True)),
         ("production sandbox fallback", lambda d: d["sandbox"].__setitem__("production_fallback", "allow")),
         ("default tier is monitor", lambda d: d.__setitem__("default_tier", "monitor")),
+        ("stage window value changed", lambda d: d["attack_stage_windows"][0].__setitem__("default_window_seconds", 3600)),
+        ("stage window default exceeds max", lambda d: d["attack_stage_windows"][0].__setitem__("default_window_seconds", 700000)),
+        ("monitor tier omits a read action (breaks cumulative)", lambda d: d["tiers"]["monitor"]["allowed_actions"].remove("report.write")),
     ]
 
     failures = 0
     for label, mutate in negatives:
         candidate = copy.deepcopy(example)
         mutate(candidate)
-        if not list(validator.iter_errors(candidate)):
+        schema_errors = list(validator.iter_errors(candidate))
+        semantic = semantic_errors(candidate) if not schema_errors else []
+        if not schema_errors and not semantic:
             print(f"negative control accepted when it should fail: {label}", file=sys.stderr)
             failures += 1
 
