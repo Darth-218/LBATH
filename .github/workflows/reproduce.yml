@@ -2,13 +2,18 @@ name: reproduce
 
 on:
   pull_request:
-    paths: &reproduce_paths
+    paths:
       - ".github/workflows/reproduce.yml"
       - "reproduce/**"
       - "evaluation/**"
+      - "artifacts/scorecard-v1/**"
   push:
     branches: [main]
-    paths: *reproduce_paths
+    paths:
+      - ".github/workflows/reproduce.yml"
+      - "reproduce/**"
+      - "evaluation/**"
+      - "artifacts/scorecard-v1/**"
 
 permissions:
   contents: read

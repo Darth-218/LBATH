@@ -5,11 +5,18 @@ on:
     paths:
       - "corpus/**"
       - "evaluation/**"
+      - "artifacts/scorecard-v1/**"
       - ".github/workflows/corpus.yml"
   push:
     branches: [main]
     paths:
       - "corpus/**"
+      - "evaluation/**"
+      - "artifacts/scorecard-v1/**"
+      - ".github/workflows/corpus.yml"
+
+permissions:
+  contents: read
 
 jobs:
   corpus:

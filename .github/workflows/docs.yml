@@ -11,6 +11,10 @@ on:
     paths:
       - "**/*.md"
       - "scripts/check_links.py"
+      - ".github/workflows/docs.yml"
+
+permissions:
+  contents: read
 
 jobs:
   links:

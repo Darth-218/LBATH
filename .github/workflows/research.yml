@@ -9,9 +9,13 @@ on:
     branches: [main]
     paths:
       - "research/**"
+      - ".github/workflows/research.yml"
+
+permissions:
+  contents: read
 
 jobs:
-  corpus:
+  research:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
