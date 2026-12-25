@@ -114,12 +114,12 @@
     },
     "tools": {
       "CVE": [
-        "todo-llm-nids-survey",
-        "todo-org-scoped-runtime"
+        "arxiv-2605.30604",
+        "todo-llm-nids-survey"
       ],
       "MITRE ATT&CK": [
-        "todo-llm-nids-survey",
-        "todo-org-scoped-runtime"
+        "arxiv-2605.30604",
+        "todo-llm-nids-survey"
       ],
       "Suricata": [
         "arxiv-2603.23966",
@@ -646,6 +646,168 @@
       ],
       "title": "Cyber Defense Benchmark: Agentic Threat Hunting Evaluation for LLMs in SecOps",
       "venue": "Simbian AI Technical Report v1.0 / arXiv:2604.19533",
+      "year": 2026
+    },
+    {
+      "architecture": {
+        "components": [
+          {
+            "implementation": "runtime contract with org_id, user_id, role, data_scope, etc.",
+            "inputs": [
+              "entry point"
+            ],
+            "name": "Security Context",
+            "outputs": [
+              "scoped context"
+            ],
+            "role": "typed object created at every entry point; enforced at every component boundary"
+          },
+          {
+            "implementation": "shared runtime process",
+            "inputs": [
+              "requests",
+              "events"
+            ],
+            "name": "Runtime Core",
+            "outputs": [
+              "coordinated actions"
+            ],
+            "role": "stable platform boundary: API/UI backend, event router, scheduler, workflow orchestrator, Security Context service, Model Gateway, Context Broker, Tool Adapter Layer, state, memory, audit, observability"
+          },
+          {
+            "implementation": "LLM-based agent",
+            "inputs": [
+              "Security Context"
+            ],
+            "name": "Main Agent",
+            "outputs": [
+              "actions",
+              "findings"
+            ],
+            "role": "analyst-facing coordinator; dispatches specialists, sequences findings, routes to HITL"
+          },
+          {
+            "implementation": "logical actors with role instructions",
+            "inputs": [
+              "subtask",
+              "Security Context"
+            ],
+            "name": "Specialist Subagents",
+            "outputs": [
+              "findings"
+            ],
+            "role": "Threat Intelligence, Compliance Verification, Incident Response, Reporting"
+          },
+          {
+            "implementation": "governed adapters with schema validation",
+            "inputs": [
+              "tool call"
+            ],
+            "name": "Tool Adapter Layer",
+            "outputs": [
+              "result"
+            ],
+            "role": "native typed adapters, CLI wrappers, MCP connectors; all subject to Security Context"
+          },
+          {
+            "implementation": "retrieval services",
+            "inputs": [
+              "query",
+              "Security Context"
+            ],
+            "name": "Context Broker",
+            "outputs": [
+              "retrieved context"
+            ],
+            "role": "mediates document RAG, graph RAG, structured stores, scoped memory, live context"
+          }
+        ],
+        "memory": {
+          "details": "scoped agent memory and approved institutional memory; vector and graph stores",
+          "type": "hybrid"
+        },
+        "models": [
+          {
+            "access": "unknown",
+            "name": "local models",
+            "role": "surveyed"
+          },
+          {
+            "access": "unknown",
+            "name": "private API endpoints",
+            "role": "surveyed"
+          },
+          {
+            "access": "unknown",
+            "name": "Model Gateway abstracts providers",
+            "role": "surveyed"
+          }
+        ],
+        "orchestration": "event-driven and query-driven workflows; HITL tiers (1-3); append-only audit",
+        "paradigm": "agentic",
+        "tools": [
+          "SIEM/XDR query",
+          "enrichment",
+          "response primitives",
+          "CTI feeds",
+          "MITRE ATT&CK",
+          "CVE"
+        ]
+      },
+      "authors": [
+        "George Fatouros",
+        "Georgios Makridis",
+        "George Kousiouris",
+        "John Soldatos",
+        "Dimosthenis Kyriazis"
+      ],
+      "evaluation": {
+        "baselines": [],
+        "datasets": [
+          "synthetic DORA-shaped incident emails",
+          "sample SIEM alerts",
+          "anonymised CVE list"
+        ],
+        "metrics": [
+          "architecture readiness",
+          "security & governance",
+          "output quality",
+          "operational"
+        ],
+        "reported_results": "Proposed architecture with falsifiable evaluation plan; not yet empirically validated",
+        "reproducible": "partial"
+      },
+      "extraction_basis": "full-text",
+      "id": "arxiv-2605.30604",
+      "input_modalities": [
+        "text",
+        "logs",
+        "network"
+      ],
+      "limitations": [
+        "Architectural proposal; no production validation",
+        "Evaluation plan not executed",
+        "Several capabilities treated as extension paths"
+      ],
+      "problem": "incident-response",
+      "related": [],
+      "review": {
+        "added_by": "@user",
+        "date": "2026-10-04"
+      },
+      "schema_version": 1,
+      "short_name": "Org-Scoped LLM Runtime",
+      "threat_intel_standards": [
+        "MITRE ATT&CK",
+        "CVE",
+        "DORA",
+        "NIS2",
+        "GDPR",
+        "PSD2",
+        "AI Act"
+      ],
+      "title": "An Organization-Scoped LLM Agent Runtime Architecture for Regulated Cybersecurity Operations",
+      "venue": "arXiv preprint",
       "year": 2026
     },
     {
@@ -1250,168 +1412,6 @@
       "short_name": "Agentic Reasoning Survey",
       "threat_intel_standards": [],
       "title": "Agentic Reasoning for Large Language Models",
-      "venue": "arXiv preprint",
-      "year": 2026
-    },
-    {
-      "architecture": {
-        "components": [
-          {
-            "implementation": "runtime contract with org_id, user_id, role, data_scope, etc.",
-            "inputs": [
-              "entry point"
-            ],
-            "name": "Security Context",
-            "outputs": [
-              "scoped context"
-            ],
-            "role": "typed object created at every entry point; enforced at every component boundary"
-          },
-          {
-            "implementation": "shared runtime process",
-            "inputs": [
-              "requests",
-              "events"
-            ],
-            "name": "Runtime Core",
-            "outputs": [
-              "coordinated actions"
-            ],
-            "role": "stable platform boundary: API/UI backend, event router, scheduler, workflow orchestrator, Security Context service, Model Gateway, Context Broker, Tool Adapter Layer, state, memory, audit, observability"
-          },
-          {
-            "implementation": "LLM-based agent",
-            "inputs": [
-              "Security Context"
-            ],
-            "name": "Main Agent",
-            "outputs": [
-              "actions",
-              "findings"
-            ],
-            "role": "analyst-facing coordinator; dispatches specialists, sequences findings, routes to HITL"
-          },
-          {
-            "implementation": "logical actors with role instructions",
-            "inputs": [
-              "subtask",
-              "Security Context"
-            ],
-            "name": "Specialist Subagents",
-            "outputs": [
-              "findings"
-            ],
-            "role": "Threat Intelligence, Compliance Verification, Incident Response, Reporting"
-          },
-          {
-            "implementation": "governed adapters with schema validation",
-            "inputs": [
-              "tool call"
-            ],
-            "name": "Tool Adapter Layer",
-            "outputs": [
-              "result"
-            ],
-            "role": "native typed adapters, CLI wrappers, MCP connectors; all subject to Security Context"
-          },
-          {
-            "implementation": "retrieval services",
-            "inputs": [
-              "query",
-              "Security Context"
-            ],
-            "name": "Context Broker",
-            "outputs": [
-              "retrieved context"
-            ],
-            "role": "mediates document RAG, graph RAG, structured stores, scoped memory, live context"
-          }
-        ],
-        "memory": {
-          "details": "scoped agent memory and approved institutional memory; vector and graph stores",
-          "type": "hybrid"
-        },
-        "models": [
-          {
-            "access": "unknown",
-            "name": "local models",
-            "role": "surveyed"
-          },
-          {
-            "access": "unknown",
-            "name": "private API endpoints",
-            "role": "surveyed"
-          },
-          {
-            "access": "unknown",
-            "name": "Model Gateway abstracts providers",
-            "role": "surveyed"
-          }
-        ],
-        "orchestration": "event-driven and query-driven workflows; HITL tiers (1-3); append-only audit",
-        "paradigm": "agentic",
-        "tools": [
-          "SIEM/XDR query",
-          "enrichment",
-          "response primitives",
-          "CTI feeds",
-          "MITRE ATT&CK",
-          "CVE"
-        ]
-      },
-      "authors": [
-        "George Fatouros",
-        "Georgios Makridis",
-        "George Kousiouris",
-        "John Soldatos",
-        "Dimosthenis Kyriazis"
-      ],
-      "evaluation": {
-        "baselines": [],
-        "datasets": [
-          "synthetic DORA-shaped incident emails",
-          "sample SIEM alerts",
-          "anonymised CVE list"
-        ],
-        "metrics": [
-          "architecture readiness",
-          "security & governance",
-          "output quality",
-          "operational"
-        ],
-        "reported_results": "Proposed architecture with falsifiable evaluation plan; not yet empirically validated",
-        "reproducible": "partial"
-      },
-      "extraction_basis": "full-text",
-      "id": "todo-org-scoped-runtime",
-      "input_modalities": [
-        "text",
-        "logs",
-        "network"
-      ],
-      "limitations": [
-        "Architectural proposal; no production validation",
-        "Evaluation plan not executed",
-        "Several capabilities treated as extension paths"
-      ],
-      "problem": "incident-response",
-      "related": [],
-      "review": {
-        "added_by": "@user",
-        "date": "2026-10-04"
-      },
-      "schema_version": 1,
-      "short_name": "Org-Scoped LLM Runtime",
-      "threat_intel_standards": [
-        "MITRE ATT&CK",
-        "CVE",
-        "DORA",
-        "NIS2",
-        "GDPR",
-        "PSD2",
-        "AI Act"
-      ],
-      "title": "Organization-Scoped LLM Agent Runtime for Financial Cybersecurity",
       "venue": "arXiv preprint",
       "year": 2026
     },
