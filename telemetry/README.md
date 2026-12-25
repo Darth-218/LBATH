@@ -188,7 +188,7 @@ it takes the same cue, window, ordering and result limit as active search,
 but does not filter by the observation code. All modes audit the submitted cue.
 
 Use `freeze_evidence(session.evidence, incident_id)` and
-`freeze_retrieval(session, episode_id, seed)` with PR #40. An unpinned reader
+`freeze_retrieval(session, episode_id, seed)`. An unpinned reader
 cannot be used to export historical evidence. The evaluator gets stable event keys and
 record handles; only the restricted store retains native locators. The trace
 includes the validated query text and the IDs actually released, in call
@@ -212,15 +212,12 @@ and [transfer table and go/no-go report](../results/E023-telemetry-transfer.md)
 for the measured mode decision. The [E123 pilot protocol](../experiments/E123-real-telemetry-transfer/README.md)
 specifies independent episodes, production workload measurements and admission criteria for #23.
 
-Run the combined checks from the repository root (Python 3.10+ and
-[`research/requirements.txt`](../research/requirements.txt)). Use PR #40's
-pinned public evaluator until it lands on `main`; if the commit is absent,
-fetch `refs/pull/40/head` from `origin` first:
+Run the combined checks from the repository root against the checked-out
+evaluator (Python 3.10+ and
+[`research/requirements.txt`](../research/requirements.txt)):
 
 ```sh
-eval_dir=$(mktemp -d)
-git archive 96fbedf95549800dd997da7c79e8177425b4faf3 evaluation | tar -x -C "$eval_dir"
-bash telemetry/check.sh "$eval_dir/evaluation"
+bash telemetry/check.sh evaluation
 ```
 
 This runs the #7 checks, adapter/store/tool tests, evaluator handoffs, and the

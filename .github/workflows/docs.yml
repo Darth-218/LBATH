@@ -15,6 +15,10 @@ on:
       - "scripts/check_links.py"
       - "scripts/check.sh"
       - "artifacts/authority-policy-v1/**"
+      - ".github/workflows/docs.yml"
+
+permissions:
+  contents: read
 
 jobs:
   links:
