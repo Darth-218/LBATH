@@ -89,6 +89,12 @@ Multi-Agent Orchestration - All three primarily single-agent; Mohsin notes futur
 - All evaluated hunters are zero-shot; trained or retrieval-augmented agents are outside this version's evaluation.
 - The campaign generator is proprietary, although pre-built campaign data and full hunt traces are released.
 
+### Org-Scoped LLM Runtime (`arxiv-2605.30604`)
+
+- Architectural proposal; no production validation
+- Evaluation plan not executed
+- Several capabilities treated as extension paths
+
 ### [LLM agents for vuln discovery](https://doi.org/10.1109/ACCESS.2026.3707573) (`doi-10.1109/ACCESS.2026.3707573`)
 
 - CTF benchmarks do not equal production (authorization, rate limits, ambiguous success)
@@ -120,12 +126,6 @@ Multi-Agent Orchestration - All three primarily single-agent; Mohsin notes futur
 
 - Survey, not a system
 - No empirical validation
-
-### Org-Scoped LLM Runtime (`todo-org-scoped-runtime`)
-
-- Architectural proposal; no production validation
-- Evaluation plan not executed
-- Several capabilities treated as extension paths
 
 ### [GenDFIR](https://arxiv.org/abs/2409.02572) (`arxiv-2409.02572`)
 
