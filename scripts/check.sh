@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: %s [docs|research|scorecard|corpus|all]\n' "${0##*/}" >&2
+  printf 'usage: %s [docs|research|scorecard|corpus|experiments|all]\n' "${0##*/}" >&2
 }
 
 if (( $# > 1 )); then
@@ -21,6 +21,16 @@ run_docs() {
 
 run_scorecard() {
   python3 -B -m unittest discover -s artifacts/scorecard-v1 -t artifacts/scorecard-v1
+}
+
+run_experiments() {
+  if ! python3 -c "import jsonschema, yaml" >/dev/null 2>&1; then
+    printf 'Missing experiment dependencies. Run: pip install jsonschema PyYAML\n' >&2
+    exit 1
+  fi
+
+  python3 experiments/validate_registry.py
+  python3 -B -m unittest discover -s experiments/tests -t experiments
 }
 
 run_research() {
@@ -62,11 +72,15 @@ case "$mode" in
   corpus)
     run_corpus
     ;;
+  experiments)
+    run_experiments
+    ;;
   all)
     run_docs
     run_research
     run_scorecard
     run_corpus
+    run_experiments
     ;;
   *)
     usage
