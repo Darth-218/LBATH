@@ -1,0 +1,25 @@
+{
+  "comparison": "No replication run was executed: the paper's 0.606 average reward and r=0.86 query-success/reward correlation require the 8-incident MySQL fixture and model-backed SQL investigation runs. No offline result is substituted for the reported values.",
+  "deviations": [
+    "Updated the upstream locator from the unavailable corpus URL to microsoft/SecRL after confirming the replacement repository.",
+    "Classified as protocol-only/blocked instead of direct because the database fixture, container runtime, and model backend are unavailable offline."
+  ],
+  "inspection": "The upstream SecRL repository publishes the benchmark code and question split, but its README requires downloading data_anonymized.tar.gz from Hugging Face, creating eight MySQL 9.0 Docker containers (about 10 GB disk), and configuring model API keys before running even the baseline.",
+  "missing_resources": [
+    "The recorded corpus repository URL is unavailable; the located replacement repository is pinned as microsoft/SecRL.",
+    "The anonymized MySQL fixture (data_anonymized.tar.gz, about 10 GB) has not been approved or fetched for this offline workspace.",
+    "Docker/MySQL 9.0 runtime and an approved model/API backend are unavailable; model-backed runs depend on #59 and paid calls are disallowed here."
+  ],
+  "outcome": "blocked",
+  "pilot": "excytin-bench-test",
+  "reported_claims": {
+    "best_average_reward": "0.606 (Claude-Opus-4.5)",
+    "query_success_reward_correlation": "r=0.86"
+  },
+  "upstream": {
+    "commit": "a1b234f7a846133f08b7b5e1614c5c63b96f3b5c",
+    "corpus_locator_note": "The corpus records https://github.com/microsoft/ExCyTIn-Bench, which returned 'Repository not found' via git ls-remote on 2026-12-29; the paper's proceedings record links to microsoft/SecRL, whose HEAD was pinned for this probe.",
+    "license": "MIT",
+    "repository": "https://github.com/microsoft/SecRL"
+  }
+}

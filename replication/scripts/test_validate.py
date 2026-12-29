@@ -152,6 +152,27 @@ class CatalogChecks(unittest.TestCase):
         self.assertTrue(any("does not match" in message for _, message in report.errors))
         self.assertTrue(any("not in the catalog" in message for _, message in report.errors))
 
+    def test_protocol_results_path_must_exist_and_match_stem(self):
+        protocol_path = (
+            validate.REPLICATION
+            / "arxiv-2409.02572"
+            / "experiments"
+            / "gendfir-synthetic-timelines"
+            / "protocol.yaml"
+        )
+        data = yaml.safe_load(protocol_path.read_text(encoding="utf-8"))
+        data["results"]["path"] = "arxiv-2409.02572/experiments/missing/results/status.json"
+        report = validate.Report()
+        validate.validate_protocol(
+            data,
+            self.schema,
+            protocol_path,
+            report,
+            replication_dir=validate.REPLICATION,
+            stem="arxiv-2409.02572",
+        )
+        self.assertTrue(any("does not exist" in message for _, message in report.errors))
+
     def test_repository_catalog_is_valid(self):
         out = io.StringIO()
         err = io.StringIO()

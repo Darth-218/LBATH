@@ -1,0 +1,24 @@
+{
+  "comparison": "No replication run was executed: the paper's 0.55 +/- 0.05 Coverage Score, 4.48% +/- 1.40% malicious-flag rate, and operational-bar findings require model-backed hunts on the full benchmark campaigns. Upstream smoke tests on the bundled sample do not measure contributor model coverage and were not substituted for the paper result.",
+  "deviations": [
+    "Classified as protocol-only/blocked instead of direct because the full dataset and model-backed path are not available offline."
+  ],
+  "inspection": "The pinned repository publishes the harness/scorer code and a bundled sample archive, but its README states the full multi-seed benchmark dataset is distributed separately and that hunts require a LiteLLM provider API key. The campaign generator is not part of the public repository.",
+  "missing_resources": [
+    "Full 26-campaign multi-seed benchmark dataset is gated/distributed separately by the authors (research@simbian.ai), not included in the public repository.",
+    "Approved frontier-model backend and API credentials for the reported Claude/GPT/Gemini/Kimi/Qwen/DeepSeek hunts are unavailable; model-backed runs depend on #59 and paid calls are disallowed here.",
+    "No public recorded hunt/replay trace corresponding to the reported 859 runs is available for an offline replay comparison."
+  ],
+  "outcome": "blocked",
+  "pilot": "cyber-defense-campaigns",
+  "reported_claims": {
+    "claude_opus_4_6_coverage_score": "0.55 +/- 0.05",
+    "malicious_flags_found": "4.48% +/- 1.40%",
+    "operational_bar": "No evaluated model reached >=50% recall on every ATT&CK tactic; no model completed a hunt"
+  },
+  "upstream": {
+    "commit": "e8b86d01ccefe338d455e61505ca285943635b27",
+    "license": "MIT (upstream LICENSE at pinned commit)",
+    "repository": "https://github.com/simbianai/cyber_defense_benchmark"
+  }
+}

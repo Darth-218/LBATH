@@ -33,4 +33,5 @@ jobs:
       - name: Validate replication catalog and protocols
         run: |
           python replication/scripts/test_validate.py
+          python replication/scripts/test_pilots.py
           python replication/scripts/validate.py

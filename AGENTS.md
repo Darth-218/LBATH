@@ -125,7 +125,7 @@ python research/scripts/render.py --check
 Run:
 
 ```sh
-nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/validate.py"
+nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/test_pilots.py && python replication/scripts/validate.py"
 ```
 
 If Nix is unavailable, install `research/requirements.txt` and run the same

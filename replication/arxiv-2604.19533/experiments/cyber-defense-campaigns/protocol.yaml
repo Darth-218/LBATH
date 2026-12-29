@@ -1,0 +1,52 @@
+protocol_version: 1
+paper_id: "arxiv-2604.19533"
+experiment_id: cyber-defense-campaigns
+title: "Cyber Defense Benchmark multi-procedure campaigns"
+status: blocked
+
+source:
+  paper_locator: "research/papers/arxiv-2604.19533.yaml:evaluation.reported_results"
+  upstream_code: "https://github.com/simbianai/cyber_defense_benchmark"
+  upstream_commit: "e8b86d01ccefe338d455e61505ca285943635b27"
+  license: "MIT (upstream LICENSE at pinned commit)"
+
+original_claims:
+  - metric: "Claude Opus 4.6 Coverage Score"
+    value: "0.55±0.05; 4.48%±1.40% malicious flags found"
+    locator: "research/papers/arxiv-2604.19533.yaml:evaluation.reported_results"
+  - metric: "Operational bar"
+    value: "No evaluated model reached >=50% recall on every ATT&CK tactic; no model completed a hunt"
+    locator: "research/papers/arxiv-2604.19533.yaml:evaluation.reported_results"
+
+replication_plan:
+  datasets:
+    - "26 deterministic multi-procedure benchmark campaigns from the full dataset"
+    - "106 OTRF Security-Datasets attack procedures"
+    - "500 synthetic benign Sysmon EventID-1 records per campaign"
+  splits:
+    - "Multi-seed benchmark campaigns; evaluator sees hidden flags"
+  metrics:
+    - "Coverage Score"
+    - "correct flags submitted"
+    - "flags observed in query results"
+    - "per-tactic recall"
+    - "USD cost"
+    - "token usage"
+    - "agent turns"
+  baselines:
+    - "Same zero-shot UniversalHunter prompt and query budget across evaluated frontier models"
+  model_profile: "Frontier LiteLLM model APIs (unavailable; no approved model/API calls)"
+  seeds: [0]
+  budgets: "50 SQL queries and 75 turns per hunt; not run"
+  command: "python3 replication/arxiv-2604.19533/experiments/cyber-defense-campaigns/run.py"
+
+deviation_policy: "Inspect the public repository and run only approved offline components; record gated dataset, missing replay trace, and model-backend blockers before any hunt, and never substitute a sample smoke test for a model result."
+
+results:
+  path: "arxiv-2604.19533/experiments/cyber-defense-campaigns/results/status.json"
+  outcome: blocked
+  comparison: "No numerical comparison: reproducing the paper's 0.55±0.05 Coverage Score, 4.48%±1.40% malicious-flag rate, and operational-bar findings requires frontier model-backed hunts on the full gated 26-campaign dataset; the public repo only ships a sample payload and no recorded hunt replay."
+  limitations:
+    - "The full benchmark dataset is distributed separately by the authors and is not committed or fetched here."
+    - "No approved model backend/API credentials or recorded hunt/replay trace is available in this offline workspace."
+    - "The public repository's bundled smoke tests validate harness/scorer behavior, not contributor-model coverage; they were not substituted for the paper result."

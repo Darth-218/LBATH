@@ -110,7 +110,16 @@ def check_relative_path(raw: str, stem: str, replication_dir: Path, where, repor
         report.error(where, f"{label} does not exist: replication/{raw}")
 
 
-def validate_protocol(data, schema: dict, where, report: Report, expected_paper_id: str | None = None, experiment_ids: set[str] | None = None) -> None:
+def validate_protocol(
+    data,
+    schema: dict,
+    where,
+    report: Report,
+    expected_paper_id: str | None = None,
+    experiment_ids: set[str] | None = None,
+    replication_dir: Path | None = None,
+    stem: str | None = None,
+) -> None:
     errors = schema_errors(data, schema, "protocol")
     if errors:
         for message in errors:
@@ -120,6 +129,12 @@ def validate_protocol(data, schema: dict, where, report: Report, expected_paper_
         report.error(where, f"protocol paper_id {data['paper_id']!r} does not match {expected_paper_id!r}")
     if experiment_ids is not None and data["experiment_id"] not in experiment_ids:
         report.error(where, f"protocol experiment_id {data['experiment_id']!r} is not in the catalog")
+    if "results" in data and replication_dir is not None and stem is not None:
+        check_relative_path(data["results"]["path"], stem, replication_dir, where, report, "protocol results.path")
+        if data["status"] == "blocked" and data["results"]["outcome"] != "blocked":
+            report.error(where, "blocked protocol must have results.outcome blocked")
+        if data["status"] == "replicated" and data["results"]["outcome"] != "replicated":
+            report.error(where, "replicated protocol must have results.outcome replicated")
 
 
 def validate_catalog_data(catalog, schema: dict, research_ids: dict[str, Path], replication_dir: Path, report: Report) -> tuple[int, int]:
@@ -200,7 +215,16 @@ def validate_protocol_files(schema: dict, catalog_by_id: dict[str, dict], replic
             if expected_stem(paper["paper_id"]) == stem
             for exp in paper["experiments"]
         }
-        validate_protocol(data, schema, path, report, expected_paper_id=paper_id, experiment_ids=experiment_ids)
+        validate_protocol(
+            data,
+            schema,
+            path,
+            report,
+            expected_paper_id=paper_id,
+            experiment_ids=experiment_ids,
+            replication_dir=replication_dir,
+            stem=stem,
+        )
     return count
 
 

@@ -1,0 +1,57 @@
+protocol_version: 1
+paper_id: "arxiv-2409.02572"
+experiment_id: gendfir-synthetic-timelines
+title: "GenDFIR synthetic DFIR incident timeline evaluation"
+status: blocked
+
+source:
+  paper_locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+  upstream_code: "https://github.com/GenDFIR/GenDFIR"
+  upstream_commit: "cadb3b0d8d9da57529f2e134b63f42c8e470b137"
+  license: "unverified (no LICENSE file in upstream repository at pinned commit)"
+
+original_claims:
+  - metric: "accuracy"
+    value: "95.52%"
+    locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+  - metric: "relevance"
+    value: "94.51%"
+    locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+  - metric: "exact match"
+    value: "100%"
+    locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+  - metric: "top-K evidence retrieval"
+    value: "100%"
+    locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+  - metric: "overall performance"
+    value: "97.51%"
+    locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+
+replication_plan:
+  datasets:
+    - "GenDFIR synthetic DFIR scenarios and public knowledge bases at the pinned repository commit"
+  splits:
+    - "6 synthetic scenarios; 240 evaluation prompts"
+  metrics:
+    - "accuracy"
+    - "relevance"
+    - "exact match"
+    - "top-K evidence retrieval"
+    - "overall performance"
+  baselines:
+    - "Llama 3.1 8B zero-shot timeline reasoner with mxbai-embed-large retrieval"
+  model_profile: "Llama 3.1 8B + mxbai-embed-large (unavailable offline)"
+  seeds: [0]
+  budgets: "Not run; original configuration and model compute unavailable"
+  command: "python3 replication/arxiv-2409.02572/experiments/gendfir-synthetic-timelines/run.py"
+
+deviation_policy: "Attempt to map the paper's RAG protocol onto the public artifacts before running; record any missing code/model/data resource as blocked instead of fabricating metrics."
+
+results:
+  path: "arxiv-2409.02572/experiments/gendfir-synthetic-timelines/results/status.json"
+  outcome: blocked
+  comparison: "No numerical comparison: the pinned repository has synthetic scenarios, reports, and metric CSVs but no RAG implementation/prompts/model config/evaluation harness, so the paper's 95.52% accuracy, 94.51% relevance, 100% exact-match/top-K, and 97.51% overall values cannot be reproduced."
+  limitations:
+    - "The upstream repository is data/report-only at the pinned commit; it does not publish the GenDFIR RAG pipeline or evaluation code."
+    - "Llama 3.1 8B and mxbai-embed-large model profiles and approved compute are unavailable in this offline workspace."
+    - "No raw or gated data was fetched or committed; no result was fabricated."
