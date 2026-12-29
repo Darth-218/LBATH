@@ -1,0 +1,1087 @@
+{
+  "experiment": "E902-evaluator-alert-dev",
+  "title": "Suite A evaluator fixture on the dev split",
+  "status": "fixture",
+  "suite": "alert-seeded",
+  "contract_version": "SCORECARD-v1",
+  "decision": "fixture only; not a paper result; not evidence for C1-C4",
+  "scorecard": {
+    "schema_version": 1,
+    "contract_version": "SCORECARD-v1",
+    "experiment_id": "E902-evaluator-alert-dev",
+    "suite": "alert-seeded",
+    "actions_scored": false,
+    "dataset": {
+      "name": "lbath-ttp-corpus",
+      "version": "v1",
+      "manifest_sha256": "169fb19f0998e114e09848b6b83b0ec22ad31c179b6620235b48031f631d3998",
+      "holdout_split_id": "split-dev-v1"
+    },
+    "hunter": {
+      "name": "fixture-smoke-rule",
+      "config_sha256": "2e493b0bf620576df39c5c8a61d8917d41dc25722555d9b8b7293257359f3470",
+      "model": {
+        "provider": "fixture",
+        "name": "smoke-rule",
+        "version": "1.0"
+      },
+      "temperature": 0.0
+    },
+    "rollouts": {
+      "k": 5,
+      "seeds": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ],
+      "bootstrap_seed": 20261205
+    },
+    "budget": {
+      "max_tool_calls": 200,
+      "review_budget": 50
+    },
+    "episodes": [
+      {
+        "episode_id": "ep-cf8f23289ffbeda1",
+        "ground_truth": {
+          "malicious_events": 4,
+          "attack_steps": 3,
+          "tactics": [
+            "Initial Access",
+            "Execution",
+            "Credential Access"
+          ]
+        },
+        "flagged_events": 23,
+        "rollout_scores": [
+          {
+            "seed": 101,
+            "recall_graded": 0.875,
+            "recall_strict": 0.75,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 102,
+            "recall_graded": 0.625,
+            "recall_strict": 0.5,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 103,
+            "recall_graded": 0.875,
+            "recall_strict": 0.75,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 104,
+            "recall_graded": 0.625,
+            "recall_strict": 0.5,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 105,
+            "recall_graded": 0.875,
+            "recall_strict": 0.75,
+            "attack_step_coverage": 1.0
+          }
+        ],
+        "per_rollout_metrics": [
+          {
+            "seed": 101,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 5,
+              "pointers_valid": 5,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6,
+              "f1": 0.6666666666666665,
+              "flags_per_episode": 5,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.875
+            }
+          },
+          {
+            "seed": 102,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.5,
+              "f1": 0.5,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.625
+            }
+          },
+          {
+            "seed": 103,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 5,
+              "pointers_valid": 5,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6,
+              "f1": 0.6666666666666665,
+              "flags_per_episode": 5,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.875
+            }
+          },
+          {
+            "seed": 104,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.5,
+              "f1": 0.5,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.625
+            }
+          },
+          {
+            "seed": 105,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 5,
+              "pointers_valid": 5,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6,
+              "f1": 0.6666666666666665,
+              "flags_per_episode": 5,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.875
+            }
+          }
+        ]
+      },
+      {
+        "episode_id": "ep-96d05a87658f3352",
+        "ground_truth": {
+          "malicious_events": 3,
+          "attack_steps": 3,
+          "tactics": [
+            "Initial Access",
+            "Lateral Movement",
+            "Credential Access"
+          ]
+        },
+        "flagged_events": 18,
+        "rollout_scores": [
+          {
+            "seed": 101,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 102,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 103,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 104,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 105,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          }
+        ],
+        "per_rollout_metrics": [
+          {
+            "seed": 101,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          },
+          {
+            "seed": 102,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 3,
+              "pointers_valid": 3,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "flags_per_episode": 3,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 103,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          },
+          {
+            "seed": 104,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 3,
+              "pointers_valid": 3,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "flags_per_episode": 3,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 105,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "episode_id": "ep-579e94381c972768",
+        "ground_truth": {
+          "malicious_events": 3,
+          "attack_steps": 3,
+          "tactics": [
+            "Initial Access",
+            "Persistence",
+            "Credential Access"
+          ]
+        },
+        "flagged_events": 18,
+        "rollout_scores": [
+          {
+            "seed": 101,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 102,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 103,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 104,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 105,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          }
+        ],
+        "per_rollout_metrics": [
+          {
+            "seed": 101,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          },
+          {
+            "seed": 102,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 3,
+              "pointers_valid": 3,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "flags_per_episode": 3,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 103,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          },
+          {
+            "seed": 104,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 3,
+              "pointers_valid": 3,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "flags_per_episode": 3,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 105,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "episode_id": "ep-6d55558adc4cf13c",
+        "ground_truth": {
+          "malicious_events": 3,
+          "attack_steps": 3,
+          "tactics": [
+            "Credential Access",
+            "Discovery"
+          ]
+        },
+        "flagged_events": 18,
+        "rollout_scores": [
+          {
+            "seed": 101,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 102,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 103,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          },
+          {
+            "seed": 104,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 105,
+            "recall_graded": 1.0,
+            "recall_strict": 1.0,
+            "attack_step_coverage": 1.0
+          }
+        ],
+        "per_rollout_metrics": [
+          {
+            "seed": 101,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          },
+          {
+            "seed": 102,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 3,
+              "pointers_valid": 3,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "flags_per_episode": 3,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 103,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          },
+          {
+            "seed": 104,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 3,
+              "pointers_valid": 3,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "flags_per_episode": 3,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 105,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 4,
+              "pointers_valid": 4,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 0.75,
+              "f1": 0.8571428571428571,
+              "flags_per_episode": 4,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "episode_id": "ep-ad2abbeb4b79bd02",
+        "ground_truth": {
+          "malicious_events": 3,
+          "attack_steps": 3,
+          "tactics": [
+            "Initial Access",
+            "Persistence",
+            "Collection"
+          ]
+        },
+        "flagged_events": 8,
+        "rollout_scores": [
+          {
+            "seed": 101,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 102,
+            "recall_graded": 0.3333333333333333,
+            "recall_strict": 0.3333333333333333,
+            "attack_step_coverage": 0.3333333333333333
+          },
+          {
+            "seed": 103,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          },
+          {
+            "seed": 104,
+            "recall_graded": 0.3333333333333333,
+            "recall_strict": 0.3333333333333333,
+            "attack_step_coverage": 0.3333333333333333
+          },
+          {
+            "seed": 105,
+            "recall_graded": 0.6666666666666666,
+            "recall_strict": 0.6666666666666666,
+            "attack_step_coverage": 0.6666666666666666
+          }
+        ],
+        "per_rollout_metrics": [
+          {
+            "seed": 101,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 2,
+              "pointers_valid": 2,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 1.0,
+              "f1": 0.8,
+              "flags_per_episode": 2,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 102,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 1,
+              "pointers_valid": 1,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 1.0,
+              "f1": 0.5,
+              "flags_per_episode": 1,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.3333333333333333
+            }
+          },
+          {
+            "seed": 103,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 2,
+              "pointers_valid": 2,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 1.0,
+              "f1": 0.8,
+              "flags_per_episode": 2,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          },
+          {
+            "seed": 104,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 1,
+              "pointers_valid": 1,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 1.0,
+              "f1": 0.5,
+              "flags_per_episode": 1,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.3333333333333333
+            }
+          },
+          {
+            "seed": 105,
+            "evidence": {
+              "findings": 1,
+              "with_pointer": 1,
+              "pointers": 2,
+              "pointers_valid": 2,
+              "sufficient": 1,
+              "quality": 1.0
+            },
+            "cost": {
+              "usd": 0.0,
+              "tokens_in": 0,
+              "tokens_out": 0,
+              "tool_calls": 1,
+              "agent_turns": 1,
+              "wall_clock_s": 0.0
+            },
+            "regret": null,
+            "diagnostics": {
+              "precision": 1.0,
+              "f1": 0.8,
+              "flags_per_episode": 2,
+              "first_hit_latency_s": 0.0,
+              "queries": 1,
+              "precision_at_budget": 0.6666666666666666
+            }
+          }
+        ]
+      }
+    ],
+    "aggregate": {
+      "episode_count": 5,
+      "macro": {
+        "recall_graded": {
+          "mean": 0.7816666666666666,
+          "ci95_low": 0.6483333333333333,
+          "ci95_high": 0.8666666666666666
+        },
+        "recall_strict": {
+          "mean": 0.7566666666666666,
+          "ci95_low": 0.6233333333333333,
+          "ci95_high": 0.8666666666666666
+        },
+        "attack_step_coverage": {
+          "mean": 0.8266666666666665,
+          "ci95_low": 0.6666666666666666,
+          "ci95_high": 0.9466666666666667
+        },
+        "evidence_quality": {
+          "mean": 1.0,
+          "ci95_low": 1.0,
+          "ci95_high": 1.0
+        },
+        "cost_usd": {
+          "mean": 0.0,
+          "ci95_low": 0.0,
+          "ci95_high": 0.0
+        },
+        "regret": null
+      },
+      "per_tactic_recall": [
+        {
+          "tactic": "Collection",
+          "steps_total": 5,
+          "steps_covered": 3,
+          "recall": 0.6
+        },
+        {
+          "tactic": "Credential Access",
+          "steps_total": 25,
+          "steps_covered": 21,
+          "recall": 0.7166666667
+        },
+        {
+          "tactic": "Discovery",
+          "steps_total": 5,
+          "steps_covered": 3,
+          "recall": 0.6
+        },
+        {
+          "tactic": "Execution",
+          "steps_total": 5,
+          "steps_covered": 5,
+          "recall": 1.0
+        },
+        {
+          "tactic": "Initial Access",
+          "steps_total": 20,
+          "steps_covered": 20,
+          "recall": 1.0
+        },
+        {
+          "tactic": "Lateral Movement",
+          "steps_total": 5,
+          "steps_covered": 5,
+          "recall": 1.0
+        },
+        {
+          "tactic": "Persistence",
+          "steps_total": 10,
+          "steps_covered": 5,
+          "recall": 0.5
+        }
+      ],
+      "score": 0.8694444444444445,
+      "passed": true,
+      "failed_bars": []
+    },
+    "audit": {
+      "evaluator_version": "0.1.0",
+      "generated_at": "2026-12-29T00:00:00Z",
+      "leakage_checks": [
+        {
+          "name": "mount",
+          "passed": true,
+          "detail": "fixture: hidden ground truth is materialized outside the hunter workspace"
+        },
+        {
+          "name": "trace-grep",
+          "passed": true,
+          "detail": "no ground-truth identifiers appeared in retrieval queries"
+        },
+        {
+          "name": "tool-schema",
+          "passed": true,
+          "detail": "5 hunter-visible seeds expose no label fields"
+        },
+        {
+          "name": "split-isolation",
+          "passed": true,
+          "detail": "5 dev tenants and windows are disjoint from 3 hold-out ones"
+        }
+      ],
+      "notes": "Suite O and Suite A are never pooled; this scorecard covers 'alert-seeded' only. Bar thresholds are provisional until R-20 (#26) freezes them."
+    }
+  }
+}

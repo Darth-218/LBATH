@@ -4,11 +4,12 @@ The evaluator turns one frozen run into one `SCORECARD-v1` scorecard. It is the
 thing that makes C1–C4 in [`paper/method.md`](../paper/method.md) measurable, and
 the thing every paper table in `results/` is generated from.
 
-**Status.** The scoring core is implemented and tested (46 unit/end-to-end
-tests; `.github/workflows/evaluator.yml` runs them on every change to
-`evaluation/**`). What remains for #12 is not code but the parts that depend on phases 1
-and 3: the TTP corpus (#13), the run harness that writes bundles, and the
-figures. See [§8](#8-what-is-deliberately-not-here).
+**Status.** The scoring core, deterministic Suite O/A fixture runner, and
+results/figures exporter are implemented and tested. `.github/workflows/evaluator.yml`
+runs the suite on every change to `evaluation/**`; `python3 evaluation/suite_fixture.py --check`
+catches drift in the committed fixture outputs. Live model runs and paper
+figures still depend on the run harness and model track (#14, #58, #59); see
+[§8](#8-what-is-deliberately-not-here) and [§9](#9-fixture-runs-and-results).
 
 ## 1. Why a frozen bundle instead of a live harness
 
@@ -53,10 +54,33 @@ file", not "be merged first".
 | `lbath_eval/leakage.py` | The two checks that can be computed from a bundle, plus collection of the two the harness must attest. |
 | `lbath_eval/scorecard.py` | Assembles the document and validates it against `artifacts/scorecard-v1/scorecard.schema.json`. Nothing else may emit a scorecard. |
 | `lbath_eval/__main__.py` | `python -m lbath_eval <bundle> --ground-truth <dir>` — the command #14 will wrap. |
+| `suite_fixture.py` | Deterministic, no-model Suite O/A fixtures over the committed corpus; writes committed results and checks drift. |
+| `export_scorecard.py` | Downstream JSON/CSV/Markdown/SVG exporter for a validated scorecard; no scoring or model calls. |
 
-Deliberate non-features: no model calls, no filesystem discovery of datasets, no
-network, no plotting. A scorecard is a pure function of (bundle, ground truth,
-contract constants).
+Deliberate non-features of the scoring core: no model calls, no filesystem
+discovery of datasets, no network, no plotting. A scorecard is a pure function
+of (bundle, ground truth, contract constants). The fixture runner and exporter
+are separate downstream utilities.
+
+## 2a. Fixture runner and results exporter
+
+`suite_fixture.py` materializes each corpus scenario with the contract from
+`corpus/materialize.py`, builds a frozen bundle, keeps hidden ground truth in a
+temporary directory outside the repository, scores it, and exports:
+
+- `results/<experiment-id>.json` — `experiment` id, fixture metadata, and the
+  nested validated SCORECARD-v1 document;
+- `results/<experiment-id>.csv` — one row per episode and rollout;
+- `results/<experiment-id>.md` — provenance, leakage, macro, per-tactic, and
+  per-episode tables;
+- `results/figures/<experiment-id>-per-tactic.svg` — deterministic per-tactic
+  recall bars.
+
+Four fixture runs cover both suites and both splits (`E901`–`E904`). They use a
+deterministic smoke rule, no model calls, no prompts, and no traces. Their
+numbers are fixtures for testing the pipeline and are **not** paper measurements
+or evidence for C1–C4. Each run is registered with status `fixture` in
+`experiments/registry.yaml`.
 
 ## 3. Interface required from #10 (incident-scoped evidence store)
 
@@ -192,17 +216,31 @@ changes a number).
 ## 7. Verification
 
 ```bash
-# 46 tests: ladder, duplicate collapsing, assignment optimality, aggregation,
-# pooled per-tactic recall, diagnostics after deduplication, regret, leakage,
-# bundle integrity (metadata conflicts, query counts, actions, GT errors), CLI
-# error paths, single-episode bars, end-to-end schema validity, determinism
+# Unit/end-to-end tests: ladder, duplicate collapsing, assignment optimality,
+# aggregation, pooled per-tactic recall, diagnostics after deduplication,
+# regret, leakage, bundle integrity, CLI error paths, single-episode bars,
+# fixture generation, CSV/SVG export, and committed-output drift
 # (CI: .github/workflows/evaluator.yml)
 python -m unittest discover -s evaluation -t evaluation
 
-# score the synthetic fixture (not a measurement)
+# Regenerate the deterministic Suite O/A fixture results and figures.
+python3 evaluation/suite_fixture.py
+
+# Verify committed fixture outputs without modifying them.
+python3 evaluation/suite_fixture.py --check
+
+# Score the original synthetic fixture (not a measurement).
 cd evaluation
 python -m lbath_eval tests/fixtures/mini_bundle.json \
   --ground-truth tests/fixtures/gt --out ../results/E900-evaluator-fixture.json
+```
+
+`export_scorecard.py` can also export one scorecard directly:
+
+```bash
+python3 evaluation/export_scorecard.py scorecard.json \
+  --title "Run title" --status completed --decision "decision" \
+  --results-dir results --check
 ```
 
 The fixture (`tests/fixtures/`) is engineered so every rule shows up once: an
@@ -215,15 +253,31 @@ found, and a missing evidence pointer. Its expected values are hand-computed in
 
 | Missing piece | Owner | Consequence today |
 | --- | --- | --- |
-| TTP-sequence corpus and suites O/A membership | #13 | The evaluator scores whatever episodes the bundle names; it has no dataset of its own. |
-| Run harness that writes bundles from a live hunter | #14 | The interface exists and is unit-tested with fakes; nothing yet produces a real bundle. |
-| Experiment registry and `results/` generators | #28 | `experiment_id` is validated by pattern only. |
-| Per-tactic figures | #28 / paper track | Numbers exist in `aggregate.per_tactic_recall`; no plot yet. |
+| Live run harness that writes bundles from a hunter | #14 | The contract and fixture bundle builder exist; no live model run is wired yet. |
+| Real model-backed Suite O/A scorecards | #58, #59 | Fixture runs exercise the pipeline only; no model results exist. |
+| Paper tables and thesis figures | #28, #32, #33 | Fixture results and per-tactic SVG export exist; paper-ready model figures do not. |
 | Judge/rubric automation for `Q_sufficiency` | #17 | `sufficient` is an input boolean; the rubric that fills it is elsewhere. |
 | Full-trace leakage grep (prompts, tool arguments, tool outputs) | #14 | `trace-grep` currently scans retrieval query text only, the part present in a bundle. |
 | Hunter, retrieval, orchestration, authority tiers | #9, #11, #16–#22 | Out of scope for the evaluator by design. |
 
-## 9. Open questions for review
+## 9. Fixture runs and results
+
+The committed fixture IDs and outputs are:
+
+| Experiment ID | Suite | Split | Episodes | Outputs |
+| --- | --- | --- | ---: | --- |
+| `E901-evaluator-open-dev` | open-ended | dev | 5 | JSON, CSV, MD, SVG |
+| `E902-evaluator-alert-dev` | alert-seeded | dev | 5 | JSON, CSV, MD, SVG |
+| `E903-evaluator-open-holdout` | open-ended | holdout | 3 | JSON, CSV, MD, SVG |
+| `E904-evaluator-alert-holdout` | alert-seeded | holdout | 3 | JSON, CSV, MD, SVG |
+
+All fixture scorecards use K=5 (seeds `101`–`105`, bootstrap seed `20261205`),
+record `split-dev-v1` or `split-holdout-v1`, and are marked `fixture` in their
+JSON wrapper, Markdown notice, SVG subtitle, and registry entries. Hidden ground
+truth is written only to a temporary directory outside the repository during
+generation and is never placed in a bundle.
+
+## 10. Open questions for review
 
 1. Decision 4 above (two quantities in one per-tactic entry) is the least clean
    part of the mapping to `SCORECARD-v1`. If a cleaner shape is wanted, the

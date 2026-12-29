@@ -9,7 +9,7 @@ ground_truth:
 scorecard:
   sha256: 1b11fb5a150fc1b3922cf74468ca9a7a2450aa8b938c25ec795ca6757e4a2636
 environment:
-  python: 3.12.13
+  python: 3.12.16
   evaluator_version: 0.1.0
   dependencies:
   - name: jsonschema
@@ -18,5 +18,5 @@ environment:
     version: 6.0.3
 command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
 code:
-  commit: 8f7468c3185831d1b6dd58d507e97166a5f5b605
+  commit: d190f9aca8119af7d11f39fa637bc467af35fc8c
   dirty: false

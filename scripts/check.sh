@@ -30,6 +30,7 @@ run_experiments() {
   fi
 
   python3 experiments/validate_registry.py
+  python3 evaluation/suite_fixture.py --check
   python3 -B -m unittest discover -s experiments/tests -t experiments
 }
 
