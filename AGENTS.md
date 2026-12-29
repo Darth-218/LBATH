@@ -286,6 +286,33 @@ or change repository settings, labels, assignees, or milestones.
 - Do not mark a pull request ready for review or request reviewers unless the
   task asks for it.
 
+## Pull request reviews
+
+- Write reviews as a human engineer would, not as a generated checklist: lead
+  with the main finding or decision, use direct concise prose, and cite exact
+  files, lines, commits, or checks.
+- State what you verified at the current head, whether earlier blockers are
+  resolved, and separate blocking findings from optional suggestions.
+- Avoid stock praise, filler, repeated summaries, heavy heading or bullet
+  walls, emojis, and robotic phrasing unless they add clarity.
+- Ask direct questions when intent is unclear. Do not invent findings or imply
+  approval, dismissal, or merge.
+
+## Reports
+
+Whenever the user asks for a report (including status, supervisor, research, or
+analysis reports), put a prerequisite-concepts section before the report's main
+content.
+
+- List every concept the reader must understand to follow the report, in
+  dependency order. For each concept, give a concise definition and cite a
+  verified source: a repository file, paper, official documentation, or
+  standard.
+- Link internal LBATH concepts to the defining repository file. Every concept
+  used in the report body must be defined and cited in the prerequisite section.
+- If a required concept has no verified source, mark it explicitly as
+  internal/unverified and flag it for review instead of inventing a citation.
+
 ## Maintenance
 
 Update `AGENTS.md` when validation commands, ownership, artifact conventions, or
