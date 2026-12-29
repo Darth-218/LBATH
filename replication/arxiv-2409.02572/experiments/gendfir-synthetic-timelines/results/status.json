@@ -1,0 +1,26 @@
+{
+  "comparison": "No replication run was executed: the paper's 95.52% accuracy, 94.51% relevance, 100% exact-match/top-K, and 97.51% overall figures cannot be reproduced from the published artifacts without the RAG pipeline and model configuration. No substitute result was fabricated.",
+  "deviations": [
+    "Classified as protocol-only/blocked instead of direct after inspecting the pinned repository."
+  ],
+  "inspection": "At the pinned commit the repository contains synthetic scenario descriptions, knowledge-base PDFs, generated timeline reports, metric CSVs, and two image-metadata scripts, but no RAG implementation, prompts, embedding/model configuration, or reproducible evaluation harness.",
+  "missing_resources": [
+    "Upstream RAG pipeline code and prompt templates are not published in the repository.",
+    "Pinned Llama 3.1 8B and mxbai-embed-large runtime profiles plus approved compute are unavailable in this offline workspace.",
+    "No judged machine-readable evaluation harness mapping public answers/reports to the paper's aggregate metrics."
+  ],
+  "outcome": "blocked",
+  "pilot": "gendfir-synthetic-timelines",
+  "reported_claims": {
+    "accuracy": "95.52%",
+    "exact_match": "100%",
+    "overall_performance": "97.51%",
+    "relevance": "94.51%",
+    "top_k_retrieval": "100%"
+  },
+  "upstream": {
+    "commit": "cadb3b0d8d9da57529f2e134b63f42c8e470b137",
+    "license": "unverified (no LICENSE file in upstream repository at pinned commit)",
+    "repository": "https://github.com/GenDFIR/GenDFIR"
+  }
+}

@@ -87,3 +87,15 @@ scripts/check.sh replication` wraps both paths.
    replication pilots.
 3. [#66](https://github.com/Darth-218/LBATH/issues/66) — protocol-only and
    not-replicable records plus B0/B1 and paper mapping.
+
+## Pilot status
+
+| Paper | Experiment | Status | Evidence |
+| --- | --- | --- | --- |
+| [Agentic IoT security](doi-10.3390_electronics15122740/README.md) | `iot-synthetic-stub` | replicated offline | [summary.json](doi-10.3390_electronics15122740/experiments/iot-synthetic-stub/results/summary.json) |
+| [GenDFIR](arxiv-2409.02572/README.md) | `gendfir-synthetic-timelines` | blocked / protocol-only | [status.json](arxiv-2409.02572/experiments/gendfir-synthetic-timelines/results/status.json) |
+| [Cyber Defense Benchmark](arxiv-2604.19533/README.md) | `cyber-defense-campaigns` | blocked / protocol-only | [status.json](arxiv-2604.19533/experiments/cyber-defense-campaigns/results/status.json) |
+| [ExCyTIn-Bench](arxiv-2507.14201/README.md) | `excytin-bench-test` | blocked / protocol-only | [status.json](arxiv-2507.14201/experiments/excytin-bench-test/results/status.json) |
+
+Blocked pilots record the exact missing resources and reported paper values;
+none substitutes a smoke test or fabricated result for an original claim.

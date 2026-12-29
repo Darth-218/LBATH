@@ -1,0 +1,51 @@
+protocol_version: 1
+paper_id: "arxiv-2507.14201"
+experiment_id: excytin-bench-test
+title: "ExCyTIn-Bench cyber threat investigation benchmark"
+status: blocked
+
+source:
+  paper_locator: "research/papers/arxiv-2507.14201.yaml:evaluation.reported_results"
+  upstream_code: "https://github.com/microsoft/SecRL"
+  upstream_commit: "a1b234f7a846133f08b7b5e1614c5c63b96f3b5c"
+  license: "MIT"
+
+original_claims:
+  - metric: "Best average reward"
+    value: "0.606 (Claude-Opus-4.5)"
+    locator: "research/papers/arxiv-2507.14201.yaml:evaluation.reported_results"
+  - metric: "Query-success/reward correlation"
+    value: "r=0.86"
+    locator: "research/papers/arxiv-2507.14201.yaml:evaluation.reported_results"
+
+replication_plan:
+  datasets:
+    - "ExCyTIn-Bench 7542 questions and 589 test questions across 8 incidents"
+    - "Anonymized MySQL fixture data_anonymized.tar.gz from Hugging Face"
+  splits:
+    - "Published 8-incident test split (589 questions)"
+  metrics:
+    - "reward (exact match + partial credit for intermediate steps)"
+    - "turns"
+    - "cost"
+    - "query success rate"
+  baselines:
+    - "ReAct"
+    - "Expel"
+    - "reflection"
+    - "Best-of-N"
+  model_profile: "Agent/query model backend (unavailable; no approved model/API calls)"
+  seeds: [0]
+  budgets: "Temperature 0, max 25 steps per question; not run"
+  command: "python3 replication/arxiv-2507.14201/experiments/excytin-bench-test/run.py"
+
+deviation_policy: "Record the corpus URL failure and replacement repository explicitly, pin the located commit, and block until the MySQL fixture, container runtime, and approved model backend are available; do not fabricate reward or correlation values."
+
+results:
+  path: "arxiv-2507.14201/experiments/excytin-bench-test/results/status.json"
+  outcome: blocked
+  comparison: "No numerical comparison: the paper's 0.606 average reward and r=0.86 query-success/reward correlation require the 8-incident MySQL fixture and model-backed SQL investigation runs; the corpus URL was unavailable and the located SecRL repository requires a ~10 GB Hugging Face database download, Docker/MySQL, and API keys."
+  limitations:
+    - "The corpus-recorded github.com/microsoft/ExCyTIn-Bench URL returned 'Repository not found' on 2026-12-29; upstream was located at microsoft/SecRL and pinned to a1b234f7a846133f08b7b5e1614c5c63b96f3b5c."
+    - "The anonymized database fixture, Docker/MySQL runtime, and approved model/API backend are unavailable in this offline workspace."
+    - "No raw database or model output was fetched or committed; no result was fabricated."

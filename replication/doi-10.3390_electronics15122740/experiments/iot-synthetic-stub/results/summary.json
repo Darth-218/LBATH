@@ -1,0 +1,84 @@
+{
+  "accuracy": 0.7834,
+  "binary_attack_vs_benign": {
+    "f1": 0.8333,
+    "precision": 0.8921,
+    "recall": 0.7817
+  },
+  "comparison": {
+    "accuracy_delta": 0.0034,
+    "binary_f1_delta": 0.0033,
+    "note": "Paper reports rounded deterministic-stub sanity-check values; this run reimplements the pinned upstream generator/heuristic. It is harness validation, not LLM capability."
+  },
+  "macro_7way": {
+    "f1": 0.5437,
+    "precision": 0.6528,
+    "recall": 0.5502
+  },
+  "model": "deterministic-stub",
+  "per_family": {
+    "benign": {
+      "f1": 0.9065,
+      "gold": 3085,
+      "precision": 0.8742,
+      "recall": 0.9413
+    },
+    "brute-force": {
+      "f1": 0.8071,
+      "gold": 366,
+      "precision": 0.6765,
+      "recall": 1.0
+    },
+    "ddos": {
+      "f1": 1.0,
+      "gold": 395,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "exfil": {
+      "f1": 0.4593,
+      "gold": 235,
+      "precision": 0.5471,
+      "recall": 0.3957
+    },
+    "injection": {
+      "f1": 0.2033,
+      "gold": 274,
+      "precision": 1.0,
+      "recall": 0.1131
+    },
+    "mqtt-mitm": {
+      "f1": 0.1882,
+      "gold": 339,
+      "precision": 0.2298,
+      "recall": 0.1593
+    },
+    "recon": {
+      "f1": 0.2418,
+      "gold": 306,
+      "precision": 0.2418,
+      "recall": 0.2418
+    }
+  },
+  "pilot": "iot-synthetic-stub",
+  "prediction_counts": {
+    "benign": 3322,
+    "brute-force": 541,
+    "ddos": 395,
+    "exfil": 170,
+    "injection": 31,
+    "mqtt-mitm": 235,
+    "recon": 306
+  },
+  "reported_in_paper": {
+    "accuracy": 0.78,
+    "binary_f1": 0.83
+  },
+  "rows": 5000,
+  "seed": 7,
+  "upstream": {
+    "commit": "99203687811e7d0434dbf8082abdd36324879d19",
+    "license": "MIT",
+    "repository": "https://github.com/vnageshwaran-de/agentic-iot-security"
+  }
+}

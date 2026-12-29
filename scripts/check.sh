@@ -52,7 +52,7 @@ run_corpus() {
 
 run_replication() {
   if command -v nix-shell >/dev/null 2>&1; then
-    nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/validate.py"
+    nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/test_pilots.py && python replication/scripts/validate.py"
     return
   fi
 
@@ -62,6 +62,7 @@ run_replication() {
   fi
 
   python3 replication/scripts/test_validate.py
+  python3 replication/scripts/test_pilots.py
   python3 replication/scripts/validate.py
 }
 
