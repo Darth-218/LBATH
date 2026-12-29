@@ -43,7 +43,7 @@ python3.12 -m pip install jsonschema PyYAML
 python3.12 reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
 ```
 
-The manifest was recorded with Python 3.12 (`3.12.13`) and `jsonschema`
+The manifest was recorded with Python 3.12 (`3.12.16`) and `jsonschema`
 `4.25.0`. A different 3.12.x patch only warns; a different Python major.minor
 fails. If you use `nix-shell`, it must provide Python 3.12. Expected output:
 
@@ -56,7 +56,7 @@ ok    ground-truth digest: matches manifest
 ok    experiment id: bundle says E900-evaluator-fixture
 ok    code commit: HEAD <commit>
 ok    evaluator version: 0.1.0 (recorded 0.1.0)
-ok    python version: 3.12.13 (recorded 3.12.13)
+ok    python version: 3.12.16 (recorded 3.12.16)
 ok    scorecard hash: 1b11fb5a...
 PASS  reproduced 1b11fb5a...
 ```
