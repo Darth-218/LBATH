@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Tests for the replication catalog and protocol validator."""
+from __future__ import annotations
+
+import copy
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import yaml
+
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import validate  # noqa: E402
+
+
+def experiment(exp_id: str = "demo-experiment") -> dict:
+    return {
+        "id": exp_id,
+        "name": "Demo experiment",
+        "locator": "research/papers/arxiv-0000.00001.yaml:evaluation.reported_results",
+        "datasets": ["Demo dataset"],
+        "metrics": ["accuracy"],
+        "reported": [
+            {
+                "metric": "accuracy",
+                "value": "90%",
+                "locator": "research/papers/arxiv-0000.00001.yaml:evaluation.reported_results",
+            }
+        ],
+        "resources": {
+            "code": "https://example.invalid/code",
+            "data": "public fixture",
+            "model": "deterministic stub",
+        },
+        "feasibility": "direct",
+        "status": "cataloged",
+    }
+
+
+def catalog() -> dict:
+    return {
+        "schema_version": 1,
+        "papers": [
+            {
+                "paper_id": "arxiv-0000.00001",
+                "feasibility": "direct",
+                "status": "cataloged",
+                "rationale": "Replicable demo paper.",
+                "experiments": [experiment()],
+            },
+            {
+                "paper_id": "todo-demo-survey",
+                "feasibility": "not-replicable",
+                "status": "not-replicable",
+                "rationale": "Survey with no original experiment.",
+                "experiments": [],
+            },
+        ],
+    }
+
+
+class CatalogChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.schema = json.loads((validate.REPLICATION / "schema.json").read_text(encoding="utf-8"))
+
+    def run_check(self, data: dict, research_ids: dict[str, Path] | None = None):
+        if research_ids is None:
+            research_ids = {
+                "arxiv-0000.00001": Path("papers/arxiv-0000.00001.yaml"),
+                "todo-demo-survey": Path("papers/todo-demo-survey.yaml"),
+            }
+        report = validate.Report()
+        with tempfile.TemporaryDirectory() as tmp:
+            counts = validate.validate_catalog_data(
+                data, self.schema, research_ids, Path(tmp), report
+            )
+        return report, counts
+
+    def test_valid_catalog_passes(self):
+        report, counts = self.run_check(catalog())
+        self.assertEqual(report.errors, [])
+        self.assertEqual(counts, (2, 1))
+
+    def test_missing_research_paper_errors(self):
+        research_ids = {
+            "arxiv-0000.00001": Path("a.yaml"),
+            "todo-demo-survey": Path("b.yaml"),
+            "arxiv-0000.00002": Path("c.yaml"),
+        }
+        report, _ = self.run_check(catalog(), research_ids)
+        self.assertTrue(any("missing catalog entry" in message for _, message in report.errors))
+
+    def test_unknown_paper_id_errors(self):
+        data = catalog()
+        data["papers"][1]["paper_id"] = "todo-unknown"
+        report, _ = self.run_check(data)
+        self.assertTrue(any("no matching research/papers entry" in message for _, message in report.errors))
+
+    def test_duplicate_experiment_id_errors(self):
+        data = catalog()
+        second = copy.deepcopy(data["papers"][0])
+        second["paper_id"] = "todo-demo-survey"
+        data["papers"][1] = second
+        report, _ = self.run_check(data)
+        self.assertTrue(any("duplicate experiment id" in message for _, message in report.errors))
+
+    def test_not_replicable_status_consistency_errors(self):
+        data = catalog()
+        data["papers"][1]["status"] = "cataloged"
+        report, _ = self.run_check(data)
+        self.assertTrue(any("not-replicable paper" in message for _, message in report.errors))
+
+    def test_replicable_paper_requires_experiments(self):
+        data = catalog()
+        data["papers"][0]["experiments"] = []
+        report, _ = self.run_check(data)
+        self.assertTrue(any("must list at least one experiment" in message for _, message in report.errors))
+
+    def test_protocol_path_must_match_stem(self):
+        data = catalog()
+        data["papers"][0]["experiments"][0]["protocol"] = "other/experiments/demo/protocol.yaml"
+        report, _ = self.run_check(data)
+        self.assertTrue(any("must start with arxiv-0000.00001/" in message for _, message in report.errors))
+
+    def test_protocol_template_is_schema_valid(self):
+        template_path = validate.REPLICATION / "templates" / "protocol.yaml"
+        data = yaml.safe_load(template_path.read_text(encoding="utf-8"))
+        report = validate.Report()
+        validate.validate_protocol(data, self.schema, template_path, report)
+        self.assertEqual(report.errors, [])
+
+    def test_protocol_mismatch_errors(self):
+        template_path = validate.REPLICATION / "templates" / "protocol.yaml"
+        data = yaml.safe_load(template_path.read_text(encoding="utf-8"))
+        report = validate.Report()
+        validate.validate_protocol(
+            data,
+            self.schema,
+            template_path,
+            report,
+            expected_paper_id="arxiv-0000.00001",
+            experiment_ids={"other-experiment"},
+        )
+        self.assertTrue(any("does not match" in message for _, message in report.errors))
+        self.assertTrue(any("not in the catalog" in message for _, message in report.errors))
+
+    def test_repository_catalog_is_valid(self):
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = validate.check()
+        self.assertEqual(code, 0, err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
