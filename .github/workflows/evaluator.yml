@@ -2,13 +2,16 @@ name: evaluator
 
 on:
   pull_request:
-    paths: &evaluator_paths
+    paths:
       - ".github/workflows/evaluator.yml"
       - "evaluation/**"
       - "artifacts/scorecard-v1/**"
   push:
     branches: [main]
-    paths: *evaluator_paths
+    paths:
+      - ".github/workflows/evaluator.yml"
+      - "evaluation/**"
+      - "artifacts/scorecard-v1/**"
 
 permissions:
   contents: read

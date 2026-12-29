@@ -9,9 +9,13 @@ on:
     branches: [main]
     paths:
       - "research/**"
+      - ".github/workflows/research.yml"
+
+permissions:
+  contents: read
 
 jobs:
-  corpus:
+  research:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +24,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r research/requirements.txt
+      - name: Run validator tests
+        run: python research/scripts/test_validate.py
       - name: Validate corpus
         run: python research/scripts/validate.py
       - name: Check generated files are current

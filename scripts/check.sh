@@ -16,6 +16,7 @@ cd "$root"
 
 run_docs() {
   python3 scripts/check_links.py
+  python3 artifacts/authority-policy-v1/validate.py
 }
 
 run_scorecard() {
@@ -34,7 +35,7 @@ run_experiments() {
 
 run_research() {
   if command -v nix-shell >/dev/null 2>&1; then
-    nix-shell --run "python research/scripts/validate.py && python research/scripts/render.py && python research/scripts/render.py --check"
+    nix-shell --run "python research/scripts/test_validate.py && python research/scripts/validate.py && python research/scripts/render.py && python research/scripts/render.py --check"
     return
   fi
 
@@ -43,6 +44,7 @@ run_research() {
     exit 1
   fi
 
+  python3 research/scripts/test_validate.py
   python3 research/scripts/validate.py
   python3 research/scripts/render.py
   python3 research/scripts/render.py --check
