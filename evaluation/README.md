@@ -225,13 +225,10 @@ found, and a missing evidence pointer. Its expected values are hand-computed in
 
 ## 9. Open questions for review
 
-1. Decision 4 above (two quantities in one per-tactic entry) is the least clean
-   part of the mapping to `SCORECARD-v1`. If a cleaner shape is wanted, the
-   schema is the place to change it, before #13 fills it with data.
-2. `0.25` credit currently also covers the step for the tactic-completeness bar,
+1. `0.25` credit currently also covers the step for the tactic-completeness bar,
    which is generous. An alternative is to let `0.25` count toward recall but
    not toward coverage. That is a metric change, so it needs a decision now, not
    after the first table.
-3. The bar check treats evidence quality and per-tactic recall with the same
+2. The bar check treats evidence quality and per-tactic recall with the same
    lower-bound rule as recall, but only the recall bar in §8 explicitly says
    "CI lower bound". Worth one sentence in the contract.
