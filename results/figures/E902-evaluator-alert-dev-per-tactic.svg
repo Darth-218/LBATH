@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="362" viewBox="0 0 760 362" role="img" aria-labelledby="title desc">
+<title id="title">E902-evaluator-alert-dev per-tactic recall</title>
+<desc id="desc">Graded recall for each tactic in E902-evaluator-alert-dev.</desc>
+<rect width="760" height="362" fill="#ffffff"/>
+<text x="24" y="27" font-family="sans-serif" font-size="18" font-weight="600" fill="#0f172a">E902-evaluator-alert-dev</text>
+<text x="24" y="47" font-family="sans-serif" font-size="12" fill="#64748b">alert-seeded — per-tactic graded recall — fixture only, not a paper measurement</text>
+<line x1="165.0" y1="62" x2="165.0" y2="320" stroke="#e2e8f0" stroke-width="1"/>
+<text x="165.0" y="338" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">0.00</text>
+<line x1="281.2" y1="62" x2="281.2" y2="320" stroke="#e2e8f0" stroke-width="1"/>
+<text x="281.2" y="338" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">0.25</text>
+<line x1="397.5" y1="62" x2="397.5" y2="320" stroke="#e2e8f0" stroke-width="1"/>
+<text x="397.5" y="338" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">0.50</text>
+<line x1="513.8" y1="62" x2="513.8" y2="320" stroke="#e2e8f0" stroke-width="1"/>
+<text x="513.8" y="338" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">0.75</text>
+<line x1="630.0" y1="62" x2="630.0" y2="320" stroke="#e2e8f0" stroke-width="1"/>
+<text x="630.0" y="338" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748b">1.00</text>
+<line x1="165" y1="320" x2="630" y2="320" stroke="#475569" stroke-width="1"/>
+<text x="155" y="89" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Collection (3/5)</text>
+<rect x="165" y="76" width="279.0" height="18" rx="2" fill="#2563eb"/>
+<text x="450.0" y="89" font-family="sans-serif" font-size="11" fill="#334155">0.60</text>
+<text x="155" y="125" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Credential Access (21/25)</text>
+<rect x="165" y="112" width="333.3" height="18" rx="2" fill="#2563eb"/>
+<text x="504.3" y="125" font-family="sans-serif" font-size="11" fill="#334155">0.72</text>
+<text x="155" y="161" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Discovery (3/5)</text>
+<rect x="165" y="148" width="279.0" height="18" rx="2" fill="#2563eb"/>
+<text x="450.0" y="161" font-family="sans-serif" font-size="11" fill="#334155">0.60</text>
+<text x="155" y="197" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Execution (5/5)</text>
+<rect x="165" y="184" width="465.0" height="18" rx="2" fill="#2563eb"/>
+<text x="636.0" y="197" font-family="sans-serif" font-size="11" fill="#334155">1.00</text>
+<text x="155" y="233" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Initial Access (20/20)</text>
+<rect x="165" y="220" width="465.0" height="18" rx="2" fill="#2563eb"/>
+<text x="636.0" y="233" font-family="sans-serif" font-size="11" fill="#334155">1.00</text>
+<text x="155" y="269" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Lateral Movement (5/5)</text>
+<rect x="165" y="256" width="465.0" height="18" rx="2" fill="#2563eb"/>
+<text x="636.0" y="269" font-family="sans-serif" font-size="11" fill="#334155">1.00</text>
+<text x="155" y="305" text-anchor="end" font-family="sans-serif" font-size="12" fill="#0f172a">Persistence (5/10)</text>
+<rect x="165" y="292" width="232.5" height="18" rx="2" fill="#2563eb"/>
+<text x="403.5" y="305" font-family="sans-serif" font-size="11" fill="#334155">0.50</text>
+</svg>

@@ -107,6 +107,206 @@ experiments:
     decision: "fixture only; not a paper result"
     notes: "Registered with status fixture so reproduce/manifests/ and the registry stay consistent."
 
+  - id: E901-evaluator-open-dev
+    title: Suite O evaluator fixture on the dev split
+    issue: "#12"
+    research_question: null
+    status: fixture
+    description: >
+      Deterministic, no-model fixture that exercises the Suite O open-ended
+      path from the committed TTP corpus through a frozen run bundle, hidden
+      ground truth, the SCORECARD-v1 evaluator and the results exporter on the
+      dev split. It is not a model run or a paper measurement.
+    config:
+      data: synthetic-corpus-fixture
+      suite: open-ended
+      split: dev
+      holdout_split_id: split-dev-v1
+      corpus_manifest_sha256: 169fb19f0998e114e09848b6b83b0ec22ad31c179b6620235b48031f631d3998
+      episodes: 5
+      k: 5
+      seeds: [101, 102, 103, 104, 105]
+      bootstrap_seed: 20261205
+      model: "fixture:smoke-rule@1.0"
+      rule: suspicious-summary-v1
+      prompts: 0
+      budget: "max 200 tool calls, review budget 50"
+      tolerance_s: 300
+      actions_scored: false
+    command: "python3 evaluation/suite_fixture.py"
+    seeds: [101, 102, 103, 104, 105, 20261205]
+    model_version: "fixture:smoke-rule@1.0"
+    prompts: []
+    traces: []
+    inputs:
+      - corpus/manifest.json
+      - corpus/scenarios
+      - evaluation/lbath_eval
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - artifacts/scorecard-v1/scorecard.schema.json
+    outputs:
+      - results/E901-evaluator-open-dev.json
+      - results/E901-evaluator-open-dev.csv
+      - results/E901-evaluator-open-dev.md
+      - results/figures/E901-evaluator-open-dev-per-tactic.svg
+    artifacts:
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - evaluation/lbath_eval
+    decision: "fixture only; not a paper result; not evidence for C1-C4"
+    notes: "Hidden ground truth was materialized only in a temporary directory outside the repository. Verify regenerated files with `python3 evaluation/suite_fixture.py --check`."
+
+  - id: E902-evaluator-alert-dev
+    title: Suite A evaluator fixture on the dev split
+    issue: "#12"
+    research_question: null
+    status: fixture
+    description: >
+      Deterministic, no-model fixture that exercises the Suite A alert-seeded
+      path from the committed TTP corpus through a frozen run bundle, hidden
+      ground truth, the SCORECARD-v1 evaluator and the results exporter on the
+      dev split. It is not a model run or a paper measurement.
+    config:
+      data: synthetic-corpus-fixture
+      suite: alert-seeded
+      split: dev
+      holdout_split_id: split-dev-v1
+      corpus_manifest_sha256: 169fb19f0998e114e09848b6b83b0ec22ad31c179b6620235b48031f631d3998
+      episodes: 5
+      k: 5
+      seeds: [101, 102, 103, 104, 105]
+      bootstrap_seed: 20261205
+      model: "fixture:smoke-rule@1.0"
+      rule: suspicious-summary-v1
+      prompts: 0
+      budget: "max 200 tool calls, review budget 50"
+      tolerance_s: 300
+      actions_scored: false
+    command: "python3 evaluation/suite_fixture.py"
+    seeds: [101, 102, 103, 104, 105, 20261205]
+    model_version: "fixture:smoke-rule@1.0"
+    prompts: []
+    traces: []
+    inputs:
+      - corpus/manifest.json
+      - corpus/scenarios
+      - evaluation/lbath_eval
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - artifacts/scorecard-v1/scorecard.schema.json
+    outputs:
+      - results/E902-evaluator-alert-dev.json
+      - results/E902-evaluator-alert-dev.csv
+      - results/E902-evaluator-alert-dev.md
+      - results/figures/E902-evaluator-alert-dev-per-tactic.svg
+    artifacts:
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - evaluation/lbath_eval
+    decision: "fixture only; not a paper result; not evidence for C1-C4"
+    notes: "Hidden ground truth was materialized only in a temporary directory outside the repository. Verify regenerated files with `python3 evaluation/suite_fixture.py --check`."
+
+  - id: E903-evaluator-open-holdout
+    title: Suite O evaluator fixture on the holdout split
+    issue: "#12"
+    research_question: null
+    status: fixture
+    description: >
+      Deterministic, no-model fixture that exercises the Suite O open-ended
+      path from the committed TTP corpus through a frozen run bundle, hidden
+      ground truth, the SCORECARD-v1 evaluator and the results exporter on the
+      holdout split. It is not a model run or a paper measurement.
+    config:
+      data: synthetic-corpus-fixture
+      suite: open-ended
+      split: holdout
+      holdout_split_id: split-holdout-v1
+      corpus_manifest_sha256: 169fb19f0998e114e09848b6b83b0ec22ad31c179b6620235b48031f631d3998
+      episodes: 3
+      k: 5
+      seeds: [101, 102, 103, 104, 105]
+      bootstrap_seed: 20261205
+      model: "fixture:smoke-rule@1.0"
+      rule: suspicious-summary-v1
+      prompts: 0
+      budget: "max 200 tool calls, review budget 50"
+      tolerance_s: 300
+      actions_scored: false
+    command: "python3 evaluation/suite_fixture.py"
+    seeds: [101, 102, 103, 104, 105, 20261205]
+    model_version: "fixture:smoke-rule@1.0"
+    prompts: []
+    traces: []
+    inputs:
+      - corpus/manifest.json
+      - corpus/scenarios
+      - evaluation/lbath_eval
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - artifacts/scorecard-v1/scorecard.schema.json
+    outputs:
+      - results/E903-evaluator-open-holdout.json
+      - results/E903-evaluator-open-holdout.csv
+      - results/E903-evaluator-open-holdout.md
+      - results/figures/E903-evaluator-open-holdout-per-tactic.svg
+    artifacts:
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - evaluation/lbath_eval
+    decision: "fixture only; not a paper result; not evidence for C1-C4"
+    notes: "Hidden ground truth was materialized only in a temporary directory outside the repository. Verify regenerated files with `python3 evaluation/suite_fixture.py --check`."
+
+  - id: E904-evaluator-alert-holdout
+    title: Suite A evaluator fixture on the holdout split
+    issue: "#12"
+    research_question: null
+    status: fixture
+    description: >
+      Deterministic, no-model fixture that exercises the Suite A alert-seeded
+      path from the committed TTP corpus through a frozen run bundle, hidden
+      ground truth, the SCORECARD-v1 evaluator and the results exporter on the
+      holdout split. It is not a model run or a paper measurement.
+    config:
+      data: synthetic-corpus-fixture
+      suite: alert-seeded
+      split: holdout
+      holdout_split_id: split-holdout-v1
+      corpus_manifest_sha256: 169fb19f0998e114e09848b6b83b0ec22ad31c179b6620235b48031f631d3998
+      episodes: 3
+      k: 5
+      seeds: [101, 102, 103, 104, 105]
+      bootstrap_seed: 20261205
+      model: "fixture:smoke-rule@1.0"
+      rule: suspicious-summary-v1
+      prompts: 0
+      budget: "max 200 tool calls, review budget 50"
+      tolerance_s: 300
+      actions_scored: false
+    command: "python3 evaluation/suite_fixture.py"
+    seeds: [101, 102, 103, 104, 105, 20261205]
+    model_version: "fixture:smoke-rule@1.0"
+    prompts: []
+    traces: []
+    inputs:
+      - corpus/manifest.json
+      - corpus/scenarios
+      - evaluation/lbath_eval
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - artifacts/scorecard-v1/scorecard.schema.json
+    outputs:
+      - results/E904-evaluator-alert-holdout.json
+      - results/E904-evaluator-alert-holdout.csv
+      - results/E904-evaluator-alert-holdout.md
+      - results/figures/E904-evaluator-alert-holdout-per-tactic.svg
+    artifacts:
+      - evaluation/suite_fixture.py
+      - evaluation/export_scorecard.py
+      - evaluation/lbath_eval
+    decision: "fixture only; not a paper result; not evidence for C1-C4"
+    notes: "Hidden ground truth was materialized only in a temporary directory outside the repository. Verify regenerated files with `python3 evaluation/suite_fixture.py --check`."
+
   - id: E001-single-hunter-baseline
     title: Single-hunter baseline (Suite O and Suite A)
     issue: "#18"
