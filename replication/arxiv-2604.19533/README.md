@@ -17,8 +17,17 @@ archive, but its README says the full multi-seed benchmark dataset is
 distributed separately by the authors and hunts require a LiteLLM provider API
 key. The paper's reported Claude Opus 4.6 Coverage Score (0.55 ± 0.05),
 malicious-flag rate (4.48% ± 1.40%), and operational-bar findings require
-model-backed hunts on the full 26-campaign dataset; the bundled sample smoke
-tests are not a substitute and no public recorded hunt replay was found.
+model-backed hunts on the full 26-campaign dataset.
+
+The public sample is a single smoke payload, and the repository's tests
+validate the gym/scorer mechanics without API keys
+(`tests/test_pipeline.py`); no recorded hunt/replay trace corresponding to the
+reported 859 runs is published. Running a deterministic fake/replay backend
+against that sample would only exercise harness plumbing and could not produce
+a comparison with the reported Coverage Score. It is therefore not claimed as
+a pilot run; the experiment is closed as blocked under #65's blocked-experiment
+rule, with the missing full dataset, approved model backend, and replay trace
+recorded in the protocol and status output.
 
 The preregistered protocol is
 [`experiments/cyber-defense-campaigns/protocol.yaml`](experiments/cyber-defense-campaigns/protocol.yaml);

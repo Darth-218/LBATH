@@ -301,7 +301,7 @@ papers:
   - paper_id: arxiv-2604.19533
     feasibility: protocol-only
     status: blocked
-    rationale: "Public harness/scorer code and a sample archive exist, but the full 26-campaign dataset is distributed separately/gated and model-backed hunts require approved LiteLLM credentials; blocked pending dataset and model access."
+    rationale: "Public harness/scorer code and a single bundled sample archive exist, but the full 26-campaign dataset is distributed separately/gated, model-backed hunts require approved LiteLLM credentials, and no public recorded hunt/replay trace exists; blocked pending dataset/model/replay access, and the sample smoke tests are not claimed as a pilot result."
     experiments:
       - id: cyber-defense-campaigns
         name: "Cyber Defense Benchmark multi-procedure campaigns"

@@ -19,8 +19,10 @@ def build_status() -> dict:
         "inspection": (
             "The pinned repository publishes the harness/scorer code and a bundled sample archive, "
             "but its README states the full multi-seed benchmark dataset is distributed separately "
-            "and that hunts require a LiteLLM provider API key. The campaign generator is not part "
-            "of the public repository."
+            "and that hunts require a LiteLLM provider API key. The bundled sample is a single smoke "
+            "payload, upstream's API-key-free tests exercise gym/scorer mechanics only, no recorded "
+            "hunt/replay trace for the reported 859 runs is published, and the campaign generator is "
+            "not part of the public repository."
         ),
         "reported_claims": {
             "claude_opus_4_6_coverage_score": "0.55 +/- 0.05",
@@ -35,11 +37,14 @@ def build_status() -> dict:
         "comparison": (
             "No replication run was executed: the paper's 0.55 +/- 0.05 Coverage Score, 4.48% +/- "
             "1.40% malicious-flag rate, and operational-bar findings require model-backed hunts on "
-            "the full benchmark campaigns. Upstream smoke tests on the bundled sample do not "
-            "measure contributor model coverage and were not substituted for the paper result."
+            "the full benchmark campaigns. Upstream smoke tests on the bundled sample exercise "
+            "gym/scorer mechanics without API keys but do not measure contributor-model coverage "
+            "and cannot produce a comparison to the reported 26-campaign result; no sample-level "
+            "fake/replay pilot is claimed as a result."
         ),
         "deviations": [
             "Classified as protocol-only/blocked instead of direct because the full dataset and model-backed path are not available offline.",
+            "The public sample plus fake/replay smoke option was not claimed as an attempted replication because it cannot compare to the reported model-backed coverage claim.",
         ],
     }
 

@@ -40,13 +40,13 @@ replication_plan:
   budgets: "50 SQL queries and 75 turns per hunt; not run"
   command: "python3 replication/arxiv-2604.19533/experiments/cyber-defense-campaigns/run.py"
 
-deviation_policy: "Inspect the public repository and run only approved offline components; record gated dataset, missing replay trace, and model-backend blockers before any hunt, and never substitute a sample smoke test for a model result."
+deviation_policy: "Inspect the public repository and run only approved offline components; record the gated full dataset, missing replay trace, and model-backend blockers before any hunt, and never claim the bundled sample's API-key-free harness/scorer smoke tests as a pilot result or model comparison."
 
 results:
   path: "arxiv-2604.19533/experiments/cyber-defense-campaigns/results/status.json"
   outcome: blocked
-  comparison: "No numerical comparison: reproducing the paper's 0.55±0.05 Coverage Score, 4.48%±1.40% malicious-flag rate, and operational-bar findings requires frontier model-backed hunts on the full gated 26-campaign dataset; the public repo only ships a sample payload and no recorded hunt replay."
+  comparison: "No numerical comparison: reproducing the paper's 0.55±0.05 Coverage Score, 4.48%±1.40% malicious-flag rate, and operational-bar findings requires frontier model-backed hunts on the full gated 26-campaign dataset. The public repo's bundled sample and API-key-free smoke tests exercise gym/scorer mechanics only and cannot produce a paper-comparable result, so no sample-level fake/replay pilot is claimed."
   limitations:
     - "The full benchmark dataset is distributed separately by the authors and is not committed or fetched here."
     - "No approved model backend/API credentials or recorded hunt/replay trace is available in this offline workspace."
-    - "The public repository's bundled smoke tests validate harness/scorer behavior, not contributor-model coverage; they were not substituted for the paper result."
+    - "The public repository's bundled sample is a single smoke payload, and its API-key-free tests validate gym/scorer mechanics rather than contributor-model coverage; no recorded hunt/replay trace for the reported 859 runs is published, so a sample-level fake/replay run would not compare to the paper result and was not claimed as an attempted pilot."

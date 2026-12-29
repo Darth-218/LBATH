@@ -1,9 +1,10 @@
 {
-  "comparison": "No replication run was executed: the paper's 0.55 +/- 0.05 Coverage Score, 4.48% +/- 1.40% malicious-flag rate, and operational-bar findings require model-backed hunts on the full benchmark campaigns. Upstream smoke tests on the bundled sample do not measure contributor model coverage and were not substituted for the paper result.",
+  "comparison": "No replication run was executed: the paper's 0.55 +/- 0.05 Coverage Score, 4.48% +/- 1.40% malicious-flag rate, and operational-bar findings require model-backed hunts on the full benchmark campaigns. Upstream smoke tests on the bundled sample exercise gym/scorer mechanics without API keys but do not measure contributor-model coverage and cannot produce a comparison to the reported 26-campaign result; no sample-level fake/replay pilot is claimed as a result.",
   "deviations": [
-    "Classified as protocol-only/blocked instead of direct because the full dataset and model-backed path are not available offline."
+    "Classified as protocol-only/blocked instead of direct because the full dataset and model-backed path are not available offline.",
+    "The public sample plus fake/replay smoke option was not claimed as an attempted replication because it cannot compare to the reported model-backed coverage claim."
   ],
-  "inspection": "The pinned repository publishes the harness/scorer code and a bundled sample archive, but its README states the full multi-seed benchmark dataset is distributed separately and that hunts require a LiteLLM provider API key. The campaign generator is not part of the public repository.",
+  "inspection": "The pinned repository publishes the harness/scorer code and a bundled sample archive, but its README states the full multi-seed benchmark dataset is distributed separately and that hunts require a LiteLLM provider API key. The bundled sample is a single smoke payload, upstream's API-key-free tests exercise gym/scorer mechanics only, no recorded hunt/replay trace for the reported 859 runs is published, and the campaign generator is not part of the public repository.",
   "missing_resources": [
     "Full 26-campaign multi-seed benchmark dataset is gated/distributed separately by the authors (research@simbian.ai), not included in the public repository.",
     "Approved frontier-model backend and API credentials for the reported Claude/GPT/Gemini/Kimi/Qwen/DeepSeek hunts are unavailable; model-backed runs depend on #59 and paid calls are disallowed here.",
