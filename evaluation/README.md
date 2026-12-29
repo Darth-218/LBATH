@@ -137,11 +137,11 @@ changes a number).
    context event — and if the pair is not one of those, the ladder stops: it
    does not continue into the same-host window or the tactic rule, which would
    hand `0.50`/`0.25` to a step the context event does not localize.
-4. **Per-tactic entries carry two different quantities.** `recall` is graded
-   event recall for the tactic (the quantity the §8 bar is applied to, pooled
-   over episode-rollouts). `steps_total` / `steps_covered` are (step × rollout)
-   coverage opportunities, so both stay integers as the schema requires and the
-   ratio stays meaningful as coverage.
+4. **Per-tactic entries report the frozen SCORECARD-v1 definition.** `recall`
+   is `steps_covered / steps_total` (paper/method.md §3.2), the quantity the §8
+   bar is applied to, pooled over episode-rollouts. `steps_total` /
+   `steps_covered` are the integers behind that ratio (step × rollout
+   opportunities), so the schema stays integer-typed as required.
 5. **`precision_at_budget` is a recall diagnostic, not a precision value.** The
    scorecard field keeps its frozen name, but the value is the graded recall
    achievable within the top `B = 50` distinct flags ranked by the confidence

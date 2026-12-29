@@ -71,8 +71,6 @@ def _tactic_outcomes(rollouts: list[RolloutMetrics]) -> dict[str, TacticOutcome]
     for metrics in rollouts:
         for tactic, outcome in metrics.per_tactic.items():
             entry = merged.setdefault(tactic, TacticOutcome())
-            entry.events_total += outcome.events_total
-            entry.credit += outcome.credit
             entry.steps_total += outcome.steps_total
             entry.steps_covered += outcome.steps_covered
     return merged
