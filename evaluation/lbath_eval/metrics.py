@@ -16,10 +16,8 @@ from .credit import GroundTruth, assign_credit, distinct_flags
 
 @dataclass
 class TacticOutcome:
-    """Coverage and graded recall for one tactic in one rollout."""
+    """Step coverage for one tactic in one rollout (method section 3.2)."""
 
-    events_total: int = 0
-    credit: float = 0.0
     steps_total: int = 0
     steps_covered: int = 0
 
@@ -126,11 +124,6 @@ def score_rollout(
         outcome.steps_total += 1
         if step.step_id in credit.covered_step_ids:
             outcome.steps_covered += 1
-        outcome.events_total += len(step.event_ids)
-        outcome.credit += sum(
-            value for event_id, value in credit.credits.items()
-            if event_id in step.event_ids
-        )
 
     # Diagnostics (never headline, method section 3.6).
     exact_hits = {flag.event_id for flag in flags} & set(gt.malicious_event_ids)

@@ -7,7 +7,7 @@ ground_truth:
   path: evaluation/tests/fixtures/gt
   digest: 37dc04c49d5f3949692242a82974aeade459466b459abb2db2f36ef42123e723
 scorecard:
-  sha256: 1b11fb5a150fc1b3922cf74468ca9a7a2450aa8b938c25ec795ca6757e4a2636
+  sha256: f90607c8b6092eb28ee5422304bfe67cecdc68880bbe04b4384f5676409973d1
 environment:
   python: 3.12.13
   evaluator_version: 0.1.0
@@ -18,5 +18,5 @@ environment:
     version: 6.0.3
 command: python reproduce/verify.py reproduce/manifests/evaluator-fixture.yaml
 code:
-  commit: 8f7468c3185831d1b6dd58d507e97166a5f5b605
+  commit: e5da88825c316e37830fada41d451056836eb62e
   dirty: false

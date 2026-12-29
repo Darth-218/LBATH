@@ -73,12 +73,15 @@ class PipelineTests(unittest.TestCase):
         self.assertAlmostEqual(macro["attack_step_coverage"]["mean"], (2.5 / 3 + 0.5) / 2, places=9)
         self.assertAlmostEqual(macro["cost_usd"]["mean"], 0.075, places=9)
 
-    def test_per_tactic_recall_is_graded_recall(self) -> None:
+    def test_per_tactic_recall_is_step_recall(self) -> None:
+        # SCORECARD-v1 (paper/method.md section 3.2): per-tactic recall is
+        # steps_covered / steps_total, not graded event recall.
         rows = {row["tactic"]: row for row in self.scorecard["aggregate"]["per_tactic_recall"]}
-        self.assertAlmostEqual(rows["Initial Access"]["recall"], 1.5 / 3, places=9)
-        self.assertAlmostEqual(rows["Credential Access"]["recall"], 1.75 / 3, places=9)
         self.assertEqual(rows["Initial Access"]["steps_total"], 3)
         self.assertEqual(rows["Initial Access"]["steps_covered"], 2)
+        self.assertAlmostEqual(rows["Initial Access"]["recall"], 2 / 3, places=9)
+        self.assertAlmostEqual(rows["Credential Access"]["recall"], 1.0, places=9)
+        self.assertAlmostEqual(rows["Execution"]["recall"], 1.0, places=9)
         self.assertAlmostEqual(rows["Persistence"]["recall"], 0.0)
 
     def test_failed_bars_name_what_failed(self) -> None:
@@ -321,15 +324,16 @@ class BundleIntegrityTests(unittest.TestCase):
 
 class TacticTableTests(unittest.TestCase):
     def test_per_tactic_recall_is_pooled_not_macro_averaged(self) -> None:
-        # Episode A: one event, fully recalled. Episode B: three events, none
-        # recalled. Pooled = 1/4 = 0.25; a macro-average over episodes = 0.50.
+        # Episode A: one step, covered. Episode B: three steps, none covered.
+        # Pooled = 1/4 = 0.25; a macro-average over episodes = 0.50.
         per_episode = {
-            "e-a": {"Initial Access": TacticOutcome(events_total=1, credit=1.0)},
-            "e-b": {"Initial Access": TacticOutcome(events_total=3, credit=0.0)},
+            "e-a": {"Initial Access": TacticOutcome(steps_total=1, steps_covered=1)},
+            "e-b": {"Initial Access": TacticOutcome(steps_total=3, steps_covered=0)},
         }
         rows = tactic_table(per_episode)
         self.assertAlmostEqual(rows[0]["recall"], 0.25)
-        self.assertEqual(rows[0]["steps_total"], 0)
+        self.assertEqual(rows[0]["steps_total"], 4)
+        self.assertEqual(rows[0]["steps_covered"], 1)
 
 
 class SingleEpisodeTests(unittest.TestCase):

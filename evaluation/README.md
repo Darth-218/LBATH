@@ -137,11 +137,11 @@ changes a number).
    context event — and if the pair is not one of those, the ladder stops: it
    does not continue into the same-host window or the tactic rule, which would
    hand `0.50`/`0.25` to a step the context event does not localize.
-4. **Per-tactic entries carry two different quantities.** `recall` is graded
-   event recall for the tactic (the quantity the §8 bar is applied to, pooled
-   over episode-rollouts). `steps_total` / `steps_covered` are (step × rollout)
-   coverage opportunities, so both stay integers as the schema requires and the
-   ratio stays meaningful as coverage.
+4. **Per-tactic entries report the frozen SCORECARD-v1 definition.** `recall`
+   is `steps_covered / steps_total` (paper/method.md §3.2), the quantity the §8
+   bar is applied to, pooled over episode-rollouts. `steps_total` /
+   `steps_covered` are the integers behind that ratio (step × rollout
+   opportunities), so the schema stays integer-typed as required.
 5. **`precision_at_budget` is a recall diagnostic, not a precision value.** The
    scorecard field keeps its frozen name, but the value is the graded recall
    achievable within the top `B = 50` distinct flags ranked by the confidence
@@ -225,13 +225,10 @@ found, and a missing evidence pointer. Its expected values are hand-computed in
 
 ## 9. Open questions for review
 
-1. Decision 4 above (two quantities in one per-tactic entry) is the least clean
-   part of the mapping to `SCORECARD-v1`. If a cleaner shape is wanted, the
-   schema is the place to change it, before #13 fills it with data.
-2. `0.25` credit currently also covers the step for the tactic-completeness bar,
+1. `0.25` credit currently also covers the step for the tactic-completeness bar,
    which is generous. An alternative is to let `0.25` count toward recall but
    not toward coverage. That is a metric change, so it needs a decision now, not
    after the first table.
-3. The bar check treats evidence quality and per-tactic recall with the same
+2. The bar check treats evidence quality and per-tactic recall with the same
    lower-bound rule as recall, but only the recall bar in §8 explicitly says
    "CI lower bound". Worth one sentence in the contract.

@@ -90,27 +90,29 @@ def macro_interval(
 def tactic_table(
     per_episode: dict[str, dict[str, TacticOutcome]],
 ) -> list[dict[str, float | int | str]]:
-    """Per-tactic coverage and graded recall, pooled over episode-rollouts.
+    """Per-tactic step recall, pooled over episode-rollouts.
 
-    `steps_total` / `steps_covered` are (step x rollout) opportunities, so
-    `recall` -- graded event recall for the tactic, the quantity the bar in
-    section 8 is applied to -- is a separate number in the same entry. Pooling
-    keeps both integers exact; the macro-average that a table headline uses is
-    computed separately.
+    `recall` is the frozen SCORECARD-v1 definition: `steps_covered /
+    steps_total` (paper/method.md section 3.2), the quantity the
+    tactic-completeness bar in section 8 is stated on. Pooling keeps the
+    numerator and denominator exact; the macro-average that a table headline
+    uses is computed separately.
     """
     pooled: dict[str, TacticOutcome] = {}
     for outcomes in per_episode.values():
         for tactic, outcome in outcomes.items():
             entry = pooled.setdefault(tactic, TacticOutcome())
-            entry.events_total += outcome.events_total
-            entry.credit += outcome.credit
             entry.steps_total += outcome.steps_total
             entry.steps_covered += outcome.steps_covered
 
     rows = []
     for tactic in sorted(pooled):
         outcome = pooled[tactic]
-        recall = outcome.credit / outcome.events_total if outcome.events_total else 0.0
+        recall = (
+            outcome.steps_covered / outcome.steps_total
+            if outcome.steps_total
+            else 0.0
+        )
         rows.append(
             {
                 "tactic": tactic,
