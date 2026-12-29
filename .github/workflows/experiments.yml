@@ -2,7 +2,7 @@ name: experiments
 
 on:
   pull_request:
-    paths: &experiments_paths
+    paths:
       - ".github/workflows/experiments.yml"
       - "experiments/**"
       - "reproduce/manifests/**"
@@ -10,7 +10,12 @@ on:
       - "scripts/check.sh"
   push:
     branches: [main]
-    paths: *experiments_paths
+    paths:
+      - ".github/workflows/experiments.yml"
+      - "experiments/**"
+      - "reproduce/manifests/**"
+      - "results/**"
+      - "scripts/check.sh"
 
 permissions:
   contents: read
