@@ -1,0 +1,36 @@
+name: Replication validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "replication/**"
+      - "research/papers/**"
+      - "scripts/check.sh"
+      - ".github/workflows/replication.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "replication/**"
+      - "research/papers/**"
+      - "scripts/check.sh"
+      - ".github/workflows/replication.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  replication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install validation dependencies
+        run: pip install -r research/requirements.txt
+      - name: Validate replication catalog and protocols
+        run: |
+          python replication/scripts/test_validate.py
+          python replication/scripts/validate.py

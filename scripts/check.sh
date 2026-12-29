@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: %s [docs|research|scorecard|corpus|experiments|all]\n' "${0##*/}" >&2
+  printf 'usage: %s [docs|research|scorecard|corpus|replication|experiments|all]\n' "${0##*/}" >&2
 }
 
 if (( $# > 1 )); then
@@ -60,6 +60,21 @@ run_corpus() {
   python3 -m unittest discover -s corpus/tests -t corpus
 }
 
+run_replication() {
+  if command -v nix-shell >/dev/null 2>&1; then
+    nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/validate.py"
+    return
+  fi
+
+  if ! python3 -c "import jsonschema, yaml" >/dev/null 2>&1; then
+    printf 'Missing replication dependencies. Run: pip install -r research/requirements.txt\n' >&2
+    exit 1
+  fi
+
+  python3 replication/scripts/test_validate.py
+  python3 replication/scripts/validate.py
+}
+
 case "$mode" in
   docs)
     run_docs
@@ -73,6 +88,9 @@ case "$mode" in
   corpus)
     run_corpus
     ;;
+  replication)
+    run_replication
+    ;;
   experiments)
     run_experiments
     ;;
@@ -81,6 +99,7 @@ case "$mode" in
     run_research
     run_scorecard
     run_corpus
+    run_replication
     run_experiments
     ;;
   *)

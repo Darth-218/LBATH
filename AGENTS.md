@@ -37,11 +37,12 @@ below is only a convenience.
 | `M2` | lBebol | #7, #8, #9, #10, #11, #23 |
 | `M3` | jannahashraf | #1, #15, #16, #17, #18, #24 |
 | `M4` | ahmedmaboud | #6, #19, #20, #21, #22, #30 |
-| `M5` | Darth-218 | #26, #27, #31, #32, #33, #34 |
+| `M5` | Darth-218 | #26, #27, #31, #32, #33, #34, #64, #65, #66 |
 
 Issue #1 is legacy and mostly complete; audit it before extending it. Issues
-#5–#24 are the original roadmap, and #26–#34 are the publication/applied-system
-track. PRs #25 and #35 are not issues; do not recreate them.
+#5–#24 are the original roadmap, #26–#34 are the publication/applied-system
+track, and #64–#66 are the prior-research replication track. PRs #25 and #35 are
+not issues; do not recreate them.
 
 Rules:
 
@@ -87,9 +88,9 @@ Rules:
 Run the checks that match the changed paths. Do not claim a check passed if it
 was not run.
 
-Use `bash scripts/check.sh docs`, `bash scripts/check.sh research`, or
-`bash scripts/check.sh all` as a convenience wrapper. The individual commands
-below remain authoritative.
+Use `bash scripts/check.sh docs`, `bash scripts/check.sh research`,
+`bash scripts/check.sh replication`, or `bash scripts/check.sh all` as a
+convenience wrapper. The individual commands below remain authoritative.
 
 ### Documentation-only changes
 
@@ -118,6 +119,19 @@ python research/scripts/validate.py
 python research/scripts/render.py
 python research/scripts/render.py --check
 ```
+
+### Replication changes
+
+Run:
+
+```sh
+nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/validate.py"
+```
+
+If Nix is unavailable, install `research/requirements.txt` and run the same
+Python commands; `bash scripts/check.sh replication` wraps both paths. Follow
+[`replication/README.md`](replication/README.md) for catalog, protocol, source
+pinning, and raw-data rules.
 
 ### Code changes
 
@@ -171,6 +185,8 @@ been run and reported, and the pull request is ready for human review.
 - `experiments/` — experiment registry, protocols, and configs.
 - `results/` — paper-ready results.
 - `artifacts/` — reproduction bundles and evidence artifacts.
+- `replication/` — prior-paper replication catalog, protocols, and small
+  comparison outputs.
 - `research/` — research corpus, conventions, sources, generated gap and
   comparison documents, and validation scripts.
 - `research/archive/` — historical material; do not edit unless the issue is an

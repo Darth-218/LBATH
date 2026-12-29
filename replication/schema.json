@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LBATH replication catalog and protocol schemas",
+  "$defs": {
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "slug": {
+      "type": "string",
+      "description": "Lowercase hyphen-separated identifier.",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "feasibility": {
+      "enum": ["direct", "protocol-only", "not-replicable"]
+    },
+    "status": {
+      "enum": [
+        "cataloged",
+        "protocol-ready",
+        "in-progress",
+        "partial",
+        "replicated",
+        "blocked",
+        "not-replicable"
+      ]
+    },
+    "reportedClaim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "value", "locator"],
+      "properties": {
+        "metric": { "$ref": "#/$defs/nonEmptyString" },
+        "value": { "$ref": "#/$defs/nonEmptyString" },
+        "locator": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "data", "model"],
+      "properties": {
+        "code": { "$ref": "#/$defs/nonEmptyString" },
+        "data": { "$ref": "#/$defs/nonEmptyString" },
+        "model": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "experiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "locator",
+        "datasets",
+        "metrics",
+        "reported",
+        "resources",
+        "feasibility",
+        "status"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "locator": { "$ref": "#/$defs/nonEmptyString" },
+        "datasets": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "reported": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/reportedClaim" }
+        },
+        "resources": { "$ref": "#/$defs/resources" },
+        "feasibility": { "$ref": "#/$defs/feasibility" },
+        "status": { "$ref": "#/$defs/status" },
+        "protocol": { "type": "string", "minLength": 1 },
+        "results": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string", "minLength": 1 }
+      }
+    },
+    "paper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paper_id", "feasibility", "status", "rationale", "experiments"],
+      "properties": {
+        "paper_id": { "$ref": "#/$defs/nonEmptyString" },
+        "feasibility": { "$ref": "#/$defs/feasibility" },
+        "status": { "$ref": "#/$defs/status" },
+        "rationale": { "$ref": "#/$defs/nonEmptyString" },
+        "experiments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/experiment" }
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "papers"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "papers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/paper" }
+        }
+      }
+    },
+    "protocolSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paper_locator", "upstream_code", "upstream_commit", "license"],
+      "properties": {
+        "paper_locator": { "$ref": "#/$defs/nonEmptyString" },
+        "upstream_code": { "$ref": "#/$defs/nonEmptyString" },
+        "upstream_commit": { "$ref": "#/$defs/nonEmptyString" },
+        "license": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "protocolPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "datasets",
+        "splits",
+        "metrics",
+        "baselines",
+        "model_profile",
+        "seeds",
+        "budgets",
+        "command"
+      ],
+      "properties": {
+        "datasets": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "splits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "baselines": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "model_profile": { "$ref": "#/$defs/nonEmptyString" },
+        "seeds": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "integer" }
+        },
+        "budgets": { "$ref": "#/$defs/nonEmptyString" },
+        "command": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "protocolResults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "outcome", "comparison", "limitations"],
+      "properties": {
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "outcome": {
+          "enum": ["pending", "replicated", "partial", "failed", "blocked"]
+        },
+        "comparison": { "$ref": "#/$defs/nonEmptyString" },
+        "limitations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        }
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_version",
+        "paper_id",
+        "experiment_id",
+        "title",
+        "status",
+        "source",
+        "original_claims",
+        "replication_plan",
+        "deviation_policy"
+      ],
+      "properties": {
+        "protocol_version": { "const": 1 },
+        "paper_id": { "$ref": "#/$defs/nonEmptyString" },
+        "experiment_id": { "$ref": "#/$defs/slug" },
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "status": {
+          "enum": ["protocol-ready", "in-progress", "partial", "replicated", "blocked"]
+        },
+        "source": { "$ref": "#/$defs/protocolSource" },
+        "original_claims": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/reportedClaim" }
+        },
+        "replication_plan": { "$ref": "#/$defs/protocolPlan" },
+        "deviation_policy": { "$ref": "#/$defs/nonEmptyString" },
+        "results": { "$ref": "#/$defs/protocolResults" }
+      }
+    }
+  }
+}
