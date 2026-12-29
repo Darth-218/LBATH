@@ -1,0 +1,89 @@
+# Prior-research replication
+
+This directory records attempts to replicate experiments reported by papers in
+[`research/papers/`](../research/papers/). It is separate from
+[`reproduce/`](../reproduce/README.md), which verifies LBATH's own published
+runs, and from [`experiments/`](../experiments/README.md), which is the registry
+for LBATH experiment IDs.
+
+The catalog covers every paper in the research corpus. Surveys and architecture
+proposals are kept with explicit `not-replicable` entries so omissions are
+visible rather than silently dropped.
+
+## Replication tiers
+
+| Tier | Meaning |
+| --- | --- |
+| `direct` | Upstream code and data are public and the original experiment can be run against them with approved local resources. |
+| `protocol-only` | One or more original resources are unavailable or gated (code, dataset, model, or compute); replicate the protocol/metrics on the closest available data and record every deviation. |
+| `not-replicable` | No original experiment is reported, or the paper provides too few artifacts to reconstruct one. Record the rationale; do not invent results. |
+
+Catalog and experiment statuses are `cataloged`, `protocol-ready`, `in-progress`,
+`partial`, `replicated`, `blocked`, or `not-replicable`. A paper whose feasibility
+is `not-replicable` must also have status `not-replicable`.
+
+## Layout
+
+```text
+replication/
+  README.md
+  schema.json
+  catalog.yaml
+  templates/
+    protocol.yaml
+  scripts/
+    validate.py
+    test_validate.py
+  <paper-file-stem>/
+    README.md
+    experiments/<experiment-slug>/
+      protocol.yaml
+      configs/
+      scripts/ or patches/
+      results/
+```
+
+`<paper-file-stem>` is the filename stem from `research/papers/` (for example
+`doi-10.1109_ACCESS.2026.3707573`). Catalog path fields are relative to
+`replication/` and begin with that stem. Create a per-paper folder when work
+starts; its name must match that stem. Small configs, adapters, patches, fixtures, and
+comparison summaries may be committed. Do not commit raw datasets, upstream
+clones, model caches, or large traces; pin sources and fetch them through
+scripts/manifests. Use `experiments/` and `results/` for paper-ready runs once
+the experiment registry from #28 is available.
+
+## Workflow
+
+1. Add or update the paper's entry in [`catalog.yaml`](catalog.yaml), including
+   every original experiment/benchmark, reported claim, source locator, required
+   resources, and feasibility tier.
+2. Create `replication/<paper-file-stem>/` and copy
+   [`templates/protocol.yaml`](templates/protocol.yaml) to
+   `experiments/<experiment-slug>/protocol.yaml` **before** running.
+3. Pin upstream source URL, commit, license, data path/checksum, and any
+   approved model profile. Do not download data or run paid model/API calls
+   without approval; default to deterministic fake/replay backends.
+4. Run the smallest reproducible command. Keep raw outputs out of Git; store
+   small comparison outputs and hashes in the experiment folder.
+5. Record what matched, what differed, and what could not be checked. Negative
+   and failed replications are valid results. Never fabricate a missing number.
+6. Update the catalog status/paths and run validation.
+
+## Validation
+
+```sh
+nix-shell --run "python replication/scripts/test_validate.py && python replication/scripts/validate.py"
+```
+
+Without Nix, install the research dependencies first (`pip install -r
+research/requirements.txt`) and run the same Python commands. `bash
+scripts/check.sh replication` wraps both paths.
+
+## Initial replication sequence
+
+1. [#64](https://github.com/Darth-218/LBATH/issues/64) — catalog, schema,
+   template, validation scaffold.
+2. [#65](https://github.com/Darth-218/LBATH/issues/65) — offline/public-code
+   replication pilots.
+3. [#66](https://github.com/Darth-218/LBATH/issues/66) — protocol-only and
+   not-replicable records plus B0/B1 and paper mapping.

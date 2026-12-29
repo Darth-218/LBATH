@@ -1,0 +1,467 @@
+schema_version: 1
+papers:
+  - paper_id: arxiv-2210.03629
+    feasibility: protocol-only
+    status: cataloged
+    rationale: "Public code exists, but exact replication depends on the paper's original LLM/API configuration; replicate the ReAct/CoT/Act protocols on an approved local or hosted model when available."
+    experiments:
+      - id: react-hotpotqa-fever
+        name: "ReAct vs CoT/Act on HotPotQA and FEVER"
+        locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+        datasets: ["HotPotQA", "FEVER"]
+        metrics: ["EM", "Accuracy"]
+        reported:
+          - metric: "HotPotQA EM"
+            value: "27.4 (ReAct) vs 29.4 (CoT)"
+            locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+          - metric: "FEVER evaluation"
+            value: "Reported in source paper; no numeric value recorded in the corpus extraction."
+            locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/ysymyth/ReAct"
+          data: "HotPotQA and FEVER public datasets; upstream setup not pinned in catalog"
+          model: "Original LLM/API configuration not available by default; requires approved model profile"
+        feasibility: protocol-only
+        status: cataloged
+        notes: "Start with protocol and small fixtures; full benchmark sweep requires an approved model backend."
+      - id: react-alfworld
+        name: "ReAct vs Act on ALFWorld"
+        locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+        datasets: ["ALFWorld"]
+        metrics: ["Success Rate"]
+        reported:
+          - metric: "Success Rate"
+            value: "71% (ReAct) vs 45% (Act)"
+            locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/ysymyth/ReAct"
+          data: "ALFWorld environment and task split"
+          model: "Original LLM/API configuration not available by default; requires approved model profile"
+        feasibility: protocol-only
+        status: cataloged
+      - id: react-webshop
+        name: "ReAct vs Act on WebShop"
+        locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+        datasets: ["WebShop"]
+        metrics: ["Success Rate", "Score"]
+        reported:
+          - metric: "Success Rate"
+            value: "40.0 (ReAct) vs 30.1 (Act)"
+            locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/ysymyth/ReAct"
+          data: "WebShop environment and task split"
+          model: "Original LLM/API configuration not available by default; requires approved model profile"
+        feasibility: protocol-only
+        status: cataloged
+
+  - paper_id: arxiv-2302.04761
+    feasibility: protocol-only
+    status: cataloged
+    rationale: "Public code exists, but Toolformer requires fine-tuning a GPT-J-class model plus external API datasets; exact replication is compute- and dependency-gated."
+    experiments:
+      - id: toolformer-lama
+        name: "Toolformer on LAMA"
+        locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
+        datasets: ["LAMA"]
+        metrics: ["accuracy"]
+        reported:
+          - metric: "LAMA T-REx accuracy"
+            value: "53.5 vs 39.8 (GPT-3)"
+            locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/facebookresearch/toolformer"
+          data: "LAMA T-REx and upstream tool API samples"
+          model: "GPT-J fine-tuned checkpoint and external tool APIs; heavy compute"
+        feasibility: protocol-only
+        status: cataloged
+      - id: toolformer-math
+        name: "Toolformer on arithmetic datasets"
+        locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
+        datasets: ["ASDiv", "SVAMP", "MAWPS"]
+        metrics: ["accuracy"]
+        reported:
+          - metric: "ASDiv accuracy"
+            value: "40.4 vs 14.0 (GPT-3)"
+            locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/facebookresearch/toolformer"
+          data: "ASDiv, SVAMP, MAWPS"
+          model: "GPT-J fine-tuned checkpoint; heavy compute"
+        feasibility: protocol-only
+        status: cataloged
+      - id: toolformer-qa
+        name: "Toolformer on question-answering and temporal datasets"
+        locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
+        datasets: ["Web Questions", "Natural Questions", "TriviaQA", "MLQA", "TEMPLAMA", "DATESET"]
+        metrics: ["EM", "accuracy"]
+        reported:
+          - metric: "QA task suite"
+            value: "Reported to outperform GPT-3 on several tasks; per-dataset values are not summarized in the corpus extraction."
+            locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/facebookresearch/toolformer"
+          data: "Upstream QA/temporal datasets and tool API snapshots"
+          model: "GPT-J fine-tuned checkpoint; heavy compute"
+        feasibility: protocol-only
+        status: cataloged
+
+  - paper_id: arxiv-2303.11366
+    feasibility: protocol-only
+    status: cataloged
+    rationale: "Public code and environments exist, but the evaluation depends on LLM APIs and environment setup; reproduce the reflection protocol on an approved model profile."
+    experiments:
+      - id: reflexion-alfworld
+        name: "Reflexion on ALFWorld"
+        locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
+        datasets: ["ALFWorld"]
+        metrics: ["Success Rate"]
+        reported:
+          - metric: "Solved tasks"
+            value: "130/134 solved"
+            locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/noahshinn024/reflexion"
+          data: "ALFWorld environment"
+          model: "LLM API model used by the original implementation; requires approved model profile"
+        feasibility: protocol-only
+        status: cataloged
+      - id: reflexion-hotpotqa
+        name: "Reflexion on HotPotQA"
+        locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
+        datasets: ["HotPotQA"]
+        metrics: ["Accuracy"]
+        reported:
+          - metric: "Accuracy gain"
+            value: "+20% over baseline (reported claim)"
+            locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/noahshinn024/reflexion"
+          data: "HotPotQA dataset"
+          model: "Original LLM API configuration; requires approved model profile"
+        feasibility: protocol-only
+        status: cataloged
+      - id: reflexion-code
+        name: "Reflexion on code-generation benchmarks"
+        locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
+        datasets: ["HumanEval", "MBPP", "LeetcodeHardGym"]
+        metrics: ["Pass@1"]
+        reported:
+          - metric: "HumanEval Pass@1"
+            value: "91% vs 80% (GPT-4 baseline)"
+            locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/noahshinn024/reflexion"
+          data: "HumanEval, MBPP, LeetcodeHardGym"
+          model: "Original LLM API configuration; requires approved model profile"
+        feasibility: protocol-only
+        status: cataloged
+
+  - paper_id: arxiv-2409.02572
+    feasibility: direct
+    status: cataloged
+    rationale: "Public GenDFIR code and synthetic controlled DFIR scenarios are the most direct lightweight replication candidate; run offline with synthetic fixtures first."
+    experiments:
+      - id: gendfir-synthetic-timelines
+        name: "GenDFIR synthetic DFIR incident timeline evaluation"
+        locator: "research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+        datasets: ["synthetic DFIR incident scenarios covering phishing, SYN-flood/network attacks, Windows-style events, and mixed incident timelines"]
+        metrics: ["accuracy", "relevance", "exact match", "top-K evidence retrieval", "overall performance"]
+        reported:
+          - metric: "accuracy"
+            value: "95.52%"
+            locator: "arXiv:2409.02572 Section 5.3/Table 9 via research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+          - metric: "relevance"
+            value: "94.51%"
+            locator: "arXiv:2409.02572 Section 5.3/Table 9 via research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+          - metric: "exact match"
+            value: "100%"
+            locator: "arXiv:2409.02572 Section 5.3/Table 9 via research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+          - metric: "top-K evidence retrieval"
+            value: "100%"
+            locator: "arXiv:2409.02572 Section 5.3/Table 9 via research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+          - metric: "overall performance"
+            value: "97.51%"
+            locator: "arXiv:2409.02572 Section 5.3/Table 9 via research/papers/arxiv-2409.02572.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/GenDFIR/GenDFIR"
+          data: "Synthetic DFIR scenarios generated by the upstream workflow"
+          model: "Embedding/LLM components depend on upstream configuration; start with deterministic/offline paths"
+        feasibility: direct
+        status: cataloged
+        notes: "Prioritise protocol and synthetic workflow; record any model/API dependency as an explicit deviation."
+
+  - paper_id: arxiv-2504.05006
+    feasibility: protocol-only
+    status: cataloged
+    rationale: "Empirical fine-tuning study, but the corpus records no public code link and the evaluation needs Solidity/DApp data plus model fine-tuning; protocol reconstruction is the honest fallback."
+    experiments:
+      - id: dapp-contract-vulnerability
+        name: "Fine-tuned LLM DApp contract vulnerability detection"
+        locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+        datasets: ["215 real-world DApp projects (4,998 contracts)"]
+        metrics: ["precision", "recall", "F1"]
+        reported:
+          - metric: "Llama3 FFT-ROS F1"
+            value: "precision 0.84, recall 0.79, F1 0.83"
+            locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+          - metric: "Qwen2 FFT-ROS F1"
+            value: "precision 0.85, recall 0.80, F1 0.82"
+            locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+          - metric: "Qwen2 prompt-only F1"
+            value: "0.20"
+            locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+        resources:
+          code: "unavailable (no code link recorded in research corpus)"
+          data: "DApp/Solidity contract corpus described in paper; availability not pinned"
+          model: "Llama3/Qwen2 fine-tuning; heavy compute and data reconstruction"
+        feasibility: protocol-only
+        status: cataloged
+      - id: dapp-token-price-manipulation
+        name: "Token-price-manipulation vulnerability subset"
+        locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+        datasets: ["23 contracts with token-price-manipulation vulnerabilities"]
+        metrics: ["precision", "recall"]
+        reported:
+          - metric: "Llama3 FFT token-price manipulation"
+            value: "precision 0.97, recall 0.68"
+            locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+        resources:
+          code: "unavailable (no code link recorded in research corpus)"
+          data: "23 vulnerable contracts; availability not pinned"
+          model: "Llama3 fine-tuning; rare-class evaluation"
+        feasibility: protocol-only
+        status: cataloged
+
+  - paper_id: arxiv-2507.14201
+    feasibility: direct
+    status: cataloged
+    rationale: "Public benchmark code and dataset exist; build the SQL/agent harness and deterministic fake backend first, then run approved model profiles for full comparison."
+    experiments:
+      - id: excytin-bench-test
+        name: "ExCyTIn-Bench cyber threat investigation benchmark"
+        locator: "research/papers/arxiv-2507.14201.yaml:evaluation.reported_results"
+        datasets: ["7542 questions total; 589 test questions across 8 incidents"]
+        metrics: ["reward (exact match + partial credit for intermediate steps)", "turns", "cost", "query success rate"]
+        reported:
+          - metric: "Best average reward"
+            value: "0.606 (Claude-Opus-4.5)"
+            locator: "research/papers/arxiv-2507.14201.yaml:evaluation.reported_results"
+          - metric: "Query-success/reward correlation"
+            value: "r=0.86"
+            locator: "research/papers/arxiv-2507.14201.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/microsoft/ExCyTIn-Bench"
+          data: "Benchmark SQL/database histories and question splits from upstream repository"
+          model: "Agent/query model backend required for full runs; start with fake/replay backend"
+        feasibility: direct
+        status: cataloged
+
+  - paper_id: arxiv-2603.23966
+    feasibility: protocol-only
+    status: cataloged
+    rationale: "No code link is recorded; BOTS is publicly available, but the custom 300k-instance simulated corpus and original DRL/autoencoder pipeline are unavailable."
+    experiments:
+      - id: splunk-bots-subset
+        name: "Policy-guided Splunk triage on BOTS subset"
+        locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
+        datasets: ["BOSS of the SOC (BOTS) subset (~12k instances)"]
+        metrics: ["precision", "recall", "F1", "decision cost", "regret", "traffic forwarded to LLM"]
+        reported:
+          - metric: "Mode B F1"
+            value: "0.861; recall 0.873"
+            locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
+        resources:
+          code: "unavailable (no code link recorded in research corpus)"
+          data: "BOTS subset publicly available; query extracts need reconstruction"
+          model: "Original LLM/Splunk/DRL stack unavailable; protocol-only reproduction"
+        feasibility: protocol-only
+        status: cataloged
+      - id: splunk-simulated-corpus
+        name: "Policy-guided Splunk triage on custom simulated corpus"
+        locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
+        datasets: ["custom simulated corpus (300k instances, Kali -> Windows 11)"]
+        metrics: ["precision", "recall", "F1", "regret", "traffic forwarded to LLM"]
+        reported:
+          - metric: "Mode D F1"
+            value: "precision 0.926, recall 0.696, F1 0.795, regret 1.358; 63-65% fewer events forwarded to LLM"
+            locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
+        resources:
+          code: "unavailable (no code link recorded in research corpus)"
+          data: "Custom simulated corpus unavailable"
+          model: "Original LLM/DRL/autoencoder pipeline unavailable"
+        feasibility: protocol-only
+        status: cataloged
+        notes: "Cannot be rerun faithfully without the unavailable simulation corpus and pipeline; record as blocked/protocol-only in #66."
+
+  - paper_id: arxiv-2604.19533
+    feasibility: direct
+    status: cataloged
+    rationale: "Public benchmark repository and OTRF datasets are available; build the campaign/query harness and fake backend first, then run approved model profiles."
+    experiments:
+      - id: cyber-defense-campaigns
+        name: "Cyber Defense Benchmark multi-procedure campaigns"
+        locator: "research/papers/arxiv-2604.19533.yaml:evaluation.reported_results"
+        datasets: ["106 OTRF Security-Datasets attack procedures", "26 deterministic multi-procedure benchmark campaigns", "500 synthetic benign Sysmon EventID-1 records per campaign"]
+        metrics: ["Coverage Score", "correct flags submitted", "flags observed in query results", "per-tactic recall", "USD cost", "token usage", "agent turns"]
+        reported:
+          - metric: "Claude Opus 4.6 Coverage Score"
+            value: "0.55±0.05; 4.48%±1.40% malicious flags found"
+            locator: "research/papers/arxiv-2604.19533.yaml:evaluation.reported_results"
+          - metric: "Operational bar"
+            value: "No evaluated model reached >=50% recall on every ATT&CK tactic; no model completed a hunt"
+            locator: "research/papers/arxiv-2604.19533.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/simbianai/cyber_defense_benchmark"
+          data: "OTRF Security-Datasets procedures and campaign fixtures from upstream repository"
+          model: "Frontier model backend for full runs; start with task/query harness and fake/replay backend"
+        feasibility: direct
+        status: cataloged
+
+  - paper_id: arxiv-2605.30604
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Architecture proposal with a falsifiable evaluation plan; the paper reports no executed empirical experiment or results to replicate."
+    experiments: []
+
+  - paper_id: doi-10.1109/ACCESS.2026.3707573
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Tutorial/survey of automated vulnerability discovery; reported benchmark numbers synthesize other papers rather than a new experiment with publishable artifacts."
+    experiments: []
+
+  - paper_id: doi-10.29121/DigiSecForensics.v2.i1.2025.86
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Empirical claims are reported (ETD-2024/SAPT-2024), but the paper publishes no prompts, code, artifacts, or reproducible data path; no faithful replication is possible."
+    experiments:
+      - id: cyberagentx-etd-sapt
+        name: "Agentic AI threat hunting/intrusion detection on ETD-2024 and SAPT-2024"
+        locator: "research/papers/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml:evaluation.reported_results"
+        datasets: ["ETD-2024 (2.4M labeled events, 150 orgs)", "SAPT-2024 (500 campaigns, 50 virtual environments)"]
+        metrics: ["precision", "recall", "F1", "AUC-ROC", "MTTD", "MTTR", "containment by ATT&CK phase", "analyst trust"]
+        reported:
+          - metric: "Detection F1 / AUC"
+            value: "F1 0.93 / AUC 0.98 vs XGBoost 0.77"
+            locator: "research/papers/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml:evaluation.reported_results"
+          - metric: "MTTR"
+            value: "45.1 to 7.8 minutes"
+            locator: "research/papers/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml:evaluation.reported_results"
+          - metric: "Containment by ATT&CK phase"
+            value: "97/89/91/88% vs baseline SOAR 68/51/39/42%"
+            locator: "research/papers/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml:evaluation.reported_results"
+          - metric: "Analyst trust"
+            value: "72%"
+            locator: "research/papers/doi-10.29121_DigiSecForensics.v2.i1.2025.86.yaml:evaluation.reported_results"
+        resources:
+          code: "unavailable (paper publishes no code/prompts/artifacts)"
+          data: "ETD-2024, SAPT-2024; not shown to be available"
+          model: "unspecified; black-box decision pathway"
+        feasibility: not-replicable
+        status: not-replicable
+
+  - paper_id: doi-10.3390/electronics15122740
+    feasibility: direct
+    status: cataloged
+    rationale: "Public reference scaffold exists and the shipped deterministic stub can be checked offline without a model; real-model validation remains deferred upstream."
+    experiments:
+      - id: iot-synthetic-stub
+        name: "Agentic IoT security deterministic stub on synthetic traffic"
+        locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+        datasets: ["synthetic Edge-IIoTset-style traffic"]
+        metrics: ["accuracy", "F1", "end-to-end decision latency"]
+        reported:
+          - metric: "Deterministic stub F1"
+            value: "0.83"
+            locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+          - metric: "Synthetic accuracy"
+            value: "0.78"
+            locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/vnageshwaran-de/agentic-iot-security"
+          data: "Synthetic Edge-IIoTset-style traffic in upstream scaffold"
+          model: "deterministic stub (no model needed for sanity check)"
+        feasibility: direct
+        status: cataloged
+        notes: "This is a harness sanity check, not an LLM capability result; preserve that distinction."
+      - id: iot-edge-iiotset-negative-control
+        name: "Agentic IoT security negative-control transfer to real Edge-IIoTset sample"
+        locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+        datasets: ["Edge-IIoTset negative-control sample"]
+        metrics: ["accuracy", "F1"]
+        reported:
+          - metric: "Accuracy drop"
+            value: "0.78 synthetic to 0.06 on real Edge-IIoTset sample"
+            locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/vnageshwaran-de/agentic-iot-security"
+          data: "Edge-IIoTset negative-control sample referenced upstream"
+          model: "deterministic stub"
+        feasibility: direct
+        status: cataloged
+      - id: iot-prompt-injection-probes
+        name: "Agentic IoT security prompt-injection probe corpus"
+        locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+        datasets: ["25-pattern prompt-injection probe corpus"]
+        metrics: ["prompt-injection susceptibility"]
+        reported:
+          - metric: "Prompt-injection probe corpus"
+            value: "25-pattern probe corpus shipped; no real-model susceptibility score reported"
+            locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
+        resources:
+          code: "https://github.com/vnageshwaran-de/agentic-iot-security"
+          data: "25-pattern prompt-injection probe corpus in upstream scaffold"
+          model: "Real-model evaluation deferred upstream; test harness can run offline"
+        feasibility: direct
+        status: cataloged
+
+  - paper_id: doi-10.4114/intartif.vol29iss78pp59-83
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Systematic literature review with cross-study synthesis; it reports no implementation or experiment of its own to replicate."
+    experiments: []
+
+  - paper_id: todo-agentic-reasoning
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Survey of agentic reasoning methods with no empirical validation or reproducible experiment of its own."
+    experiments: []
+
+  - paper_id: todo-ieee-access-2025-3602681
+    feasibility: protocol-only
+    status: cataloged
+    rationale: "Empirical multi-agent detection/correlation claims use public datasets plus synthetic validation data that is not fully public; no code link is recorded."
+    experiments:
+      - id: multiagent-threat-correlation
+        name: "Multi-agent LLM threat detection and correlation"
+        locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results"
+        datasets: ["SpamAssassin corpus", "CIC-IDS 2017", "synthetic phishing emails + simulated IP/log scenarios"]
+        metrics: ["accuracy", "precision", "recall", "F1", "false positive rate", "correlation accuracy", "analyst triage time reduction", "explanation success/analyst confidence"]
+        reported:
+          - metric: "Detection accuracy"
+            value: "93.6%"
+            locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results"
+          - metric: "Multi-agent correlation accuracy"
+            value: "87%"
+            locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results"
+          - metric: "False positive rate reduction"
+            value: "41.3%"
+            locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results"
+        resources:
+          code: "unavailable (no code link recorded in research corpus)"
+          data: "SpamAssassin and CIC-IDS 2017 are public; synthetic validation data not fully public"
+          model: "Multi-agent LLM pipeline; requires approved model profile for model-backed runs"
+        feasibility: protocol-only
+        status: cataloged
+
+  - paper_id: todo-llm-nids-survey
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Survey of LLM-based NIDS implementations; no original experiment or reproducible artifact is reported."
+    experiments: []
+
+  - paper_id: todo-vuln-detect-survey
+    feasibility: not-replicable
+    status: not-replicable
+    rationale: "Survey of vulnerability-detection techniques; no original experiment or reproducible artifact is reported."
+    experiments: []

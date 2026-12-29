@@ -14,6 +14,8 @@ dependencies, evidence gates, and gap coverage.
   R-27. Converts system evidence into claims, tables, figures, and manuscripts.
 - **Applied delivery track** — R-28. Packages the accepted system into a
   runnable prototype with a pilot-ready boundary.
+- **Replication track** — R-33–R-35. Replicates prior-paper experiments in
+  `replication/` and feeds findings into B0/B1 and benchmark claims.
 
 Every accepted experiment must have a stable ID in `experiments/`, immutable
 run files in `artifacts/`, and paper-ready output in `results/`.
@@ -167,6 +169,18 @@ Planned experiment mapping in the #28 registry (IDs to be added after PR #50 is 
 | Issue | Title | Depends on |
 | --- | --- | --- |
 | [#34](https://github.com/Darth-218/LBATH/issues/34) | R-28 Build applied-system release package | #20, #22, #23, R-24, R-26 |
+
+## Prior-research replication track
+
+[`replication/`](replication/README.md) records attempts to replicate experiments
+from the prior research corpus, separate from `reproduce/` for LBATH's own runs.
+The session sequence is #64 → #65 → #66.
+
+| Issue | Title | Depends on |
+| --- | --- | --- |
+| [#64](https://github.com/Darth-218/LBATH/issues/64) | R-33 Build replication catalog and validation scaffold | — |
+| [#65](https://github.com/Darth-218/LBATH/issues/65) | R-34 Run offline/public-code replication pilots | #64; model-backed paths also #59 |
+| [#66](https://github.com/Darth-218/LBATH/issues/66) | R-35 Complete protocol-only records and map replication outcomes to B0/B1 | #64, #65 |
 
 ## Gap coverage
 

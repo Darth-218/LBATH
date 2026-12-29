@@ -12,6 +12,7 @@
 - [Experiment registry guide](experiments/README.md)
 - [Paper-ready results](results/README.md)
 - [Reproduction artifacts](artifacts/README.md)
+- [Prior-research replication](replication/README.md)
 
 ## Development
 

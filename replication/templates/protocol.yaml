@@ -1,0 +1,39 @@
+protocol_version: 1
+paper_id: replace-with-paper-id
+experiment_id: replace-with-experiment-slug
+title: "Replace with the original experiment title"
+status: protocol-ready
+
+source:
+  paper_locator: "research/papers/<paper-stem>.yaml:evaluation.reported_results"
+  upstream_code: "replace-with-upstream-url-or-unavailable"
+  upstream_commit: "replace-with-pinned-commit-or-unavailable"
+  license: "replace-with-license-or-unverified"
+
+original_claims:
+  - metric: "replace-with-reported-metric"
+    value: "replace-with-reported-value"
+    locator: "replace-with-paper-table-or-section-via-corpus-locator"
+
+replication_plan:
+  datasets:
+    - "replace-with-dataset-or-fixture"
+  splits:
+    - "replace-with-split-definition"
+  metrics:
+    - "replace-with-replication-metric"
+  baselines:
+    - "replace-with-baseline"
+  model_profile: "deterministic-fake-replay-or-approved-profile"
+  seeds: [0]
+  budgets: "replace-with-query-turn-token-cost-budget"
+  command: "replace-with-command-from-repository-root"
+
+deviation_policy: "Record every difference from the original setup, including model, data, split, and budget changes, before running."
+
+# Add only after a run exists; keep comparison honest and include failures.
+# results:
+#   path: "experiments/<experiment-slug>/results/summary.json"
+#   outcome: pending
+#   comparison: "replace-with-reported-vs-replicated-comparison"
+#   limitations: []

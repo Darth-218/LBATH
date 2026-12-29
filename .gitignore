@@ -10,3 +10,7 @@ evaluation/hidden/*
 
 # Generated hidden ground truth: never committed, wherever a materializer wrote it.
 hidden/
+
+# Replication raw downloads, upstream clones, and caches: fetch via manifests/scripts.
+replication/**/raw/
+replication/**/vendor/
