@@ -1,0 +1,48 @@
+protocol_version: 1
+paper_id: "todo-ieee-access-2025-3602681"
+experiment_id: multiagent-threat-correlation
+title: "Multi-agent LLM threat detection and correlation"
+status: protocol-ready
+
+source:
+  paper_locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results"
+  upstream_code: "unavailable (no code link recorded in research corpus)"
+  upstream_commit: "unavailable (no upstream repository or commit recorded)"
+  license: "unverified (no code artifact or license recorded)"
+
+original_claims:
+  - metric: "Detection accuracy"
+    value: "93.6%"
+    locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results (corpus extraction records no table/section locator)"
+  - metric: "Multi-agent correlation accuracy"
+    value: "87%"
+    locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results (corpus extraction records no table/section locator)"
+  - metric: "False positive rate reduction"
+    value: "41.3%"
+    locator: "research/papers/todo-ieee-access-2025-3602681.yaml:evaluation.reported_results (corpus extraction records no table/section locator)"
+
+replication_plan:
+  datasets:
+    - "SpamAssassin corpus"
+    - "CIC-IDS 2017"
+    - "Synthetic phishing emails and simulated IP/log scenarios (unavailable, not fully public)"
+  splits:
+    - "Not recorded in the corpus; fix and record a deterministic split before any approved run"
+  metrics:
+    - "accuracy"
+    - "precision"
+    - "recall"
+    - "F1"
+    - "false positive rate"
+    - "correlation accuracy"
+    - "analyst triage time reduction"
+    - "explanation success/analyst confidence"
+  baselines:
+    - "Traditional rule-based/SIEM baseline"
+    - "Single-agent pipelines"
+  model_profile: "Unavailable: LLaMA 3.3-70B via Groq API plus multi-agent RAG/tool stack; no model/API calls"
+  seeds: [0]
+  budgets: "Not run; original datasets, splits, query/turn/token/cost budgets are not recorded in the corpus"
+  command: "not runnable offline: no pinned upstream harness, synthetic validation data, or approved model profile"
+
+deviation_policy: "Restrict any future run to public SpamAssassin/CIC-IDS 2017 data as an explicit subset, record the missing synthetic scenarios and tool/model stack, and never report the paper's 93.6%/87%/41.3% values as replicated."

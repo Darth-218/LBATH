@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -172,6 +173,35 @@ class CatalogChecks(unittest.TestCase):
             stem="arxiv-2409.02572",
         )
         self.assertTrue(any("does not exist" in message for _, message in report.errors))
+
+    def test_repository_final_dispositions_and_synthesis(self):
+        catalog_data = yaml.safe_load(
+            (validate.REPLICATION / "catalog.yaml").read_text(encoding="utf-8")
+        )
+        papers = catalog_data["papers"]
+        self.assertEqual(len(papers), 17)
+        for paper in papers:
+            self.assertNotEqual(paper["status"], "cataloged", paper["paper_id"])
+            for exp in paper["experiments"]:
+                self.assertNotEqual(exp["status"], "cataloged", exp["id"])
+            if paper["feasibility"] == "not-replicable":
+                continue
+            has_reference = any(
+                "protocol" in exp or "results" in exp for exp in paper["experiments"]
+            )
+            if not has_reference:
+                self.assertEqual(paper["status"], "blocked", paper["paper_id"])
+                self.assertTrue(paper["rationale"].strip(), paper["paper_id"])
+
+        synthesis = (validate.REPLICATION / "SYNTHESIS.md").read_text(encoding="utf-8")
+        for paper in papers:
+            self.assertIn(f"`{paper['paper_id']}`", synthesis)
+
+        for target in re.findall(r"\]\(([^)]+)\)", synthesis):
+            if target.startswith(("http://", "https://", "#")):
+                continue
+            path = (validate.REPLICATION / target.split("#", 1)[0]).resolve()
+            self.assertTrue(path.exists(), f"missing synthesis link target: {target}")
 
     def test_repository_catalog_is_valid(self):
         out = io.StringIO()

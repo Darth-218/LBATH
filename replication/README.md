@@ -99,3 +99,20 @@ scripts/check.sh replication` wraps both paths.
 
 Blocked pilots record the exact missing resources and reported paper values;
 none substitutes a smoke test or fabricated result for an original claim.
+
+## Protocol-only and not-replicable records
+
+The remaining empirical papers from #66 have one of these explicit records:
+
+| Paper | Disposition | Record |
+| --- | --- | --- |
+| Splunk SOC triage (`arxiv-2603.23966`) | BOTS subset protocol-ready; custom simulated corpus blocked | [README](arxiv-2603.23966/README.md), [BOTS protocol](arxiv-2603.23966/experiments/splunk-bots-subset/protocol.yaml) |
+| Fine-tuned DApp detector (`arxiv-2504.05006`) | Protocol-only; missing code, pinned data, and fine-tuning compute | [README](arxiv-2504.05006/README.md), [main protocol](arxiv-2504.05006/experiments/dapp-contract-vulnerability/protocol.yaml), [subset protocol](arxiv-2504.05006/experiments/dapp-token-price-manipulation/protocol.yaml) |
+| Multi-Agent LLM Threat Correlation (`todo-ieee-access-2025-3602681`) | Protocol-ready on public datasets; synthetic data and model stack unavailable | [README](todo-ieee-access-2025-3602681/README.md), [protocol](todo-ieee-access-2025-3602681/experiments/multiagent-threat-correlation/protocol.yaml) |
+| CyberAgentX (`doi-10.29121/DigiSecForensics.v2.i1.2025.86`) | Not replicable; no code, prompts, artifacts, or demonstrated data access | [README](doi-10.29121_DigiSecForensics.v2.i1.2025.86/README.md) |
+
+The full 17-paper outcome table, limitations, and B0/B1 constraints are in
+[`SYNTHESIS.md`](SYNTHESIS.md). Public-code papers that remain model- or
+compute-gated (ReAct, Toolformer, Reflexion) are marked `blocked` in the catalog;
+surveys and architecture proposals are marked `not-replicable`. No prior value
+is an LBATH measurement.
