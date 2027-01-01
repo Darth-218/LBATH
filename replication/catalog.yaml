@@ -2,8 +2,8 @@ schema_version: 1
 papers:
   - paper_id: arxiv-2210.03629
     feasibility: protocol-only
-    status: cataloged
-    rationale: "Public code exists, but exact replication depends on the paper's original LLM/API configuration; replicate the ReAct/CoT/Act protocols on an approved local or hosted model when available."
+    status: blocked
+    rationale: "Public code exists, but exact replication is blocked pending the paper's original LLM/API configuration or an approved local/hosted model profile; no offline subset reproduces the reported ReAct/CoT/Act claims."
     experiments:
       - id: react-hotpotqa-fever
         name: "ReAct vs CoT/Act on HotPotQA and FEVER"
@@ -22,8 +22,8 @@ papers:
           data: "HotPotQA and FEVER public datasets; upstream setup not pinned in catalog"
           model: "Original LLM/API configuration not available by default; requires approved model profile"
         feasibility: protocol-only
-        status: cataloged
-        notes: "Start with protocol and small fixtures; full benchmark sweep requires an approved model backend."
+        status: blocked
+        notes: "Blocked pending an approved model/API profile; no protocol or offline run was created in #66."
       - id: react-alfworld
         name: "ReAct vs Act on ALFWorld"
         locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
@@ -38,7 +38,7 @@ papers:
           data: "ALFWorld environment and task split"
           model: "Original LLM/API configuration not available by default; requires approved model profile"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
       - id: react-webshop
         name: "ReAct vs Act on WebShop"
         locator: "research/papers/arxiv-2210.03629.yaml:evaluation.reported_results"
@@ -53,12 +53,12 @@ papers:
           data: "WebShop environment and task split"
           model: "Original LLM/API configuration not available by default; requires approved model profile"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
 
   - paper_id: arxiv-2302.04761
     feasibility: protocol-only
-    status: cataloged
-    rationale: "Public code exists, but Toolformer requires fine-tuning a GPT-J-class model plus external API datasets; exact replication is compute- and dependency-gated."
+    status: blocked
+    rationale: "Public code exists, but replication is blocked pending a fine-tuned GPT-J-class model, external API datasets, and heavy compute resources; no offline subset reproduces the reported claims."
     experiments:
       - id: toolformer-lama
         name: "Toolformer on LAMA"
@@ -74,7 +74,7 @@ papers:
           data: "LAMA T-REx and upstream tool API samples"
           model: "GPT-J fine-tuned checkpoint and external tool APIs; heavy compute"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
       - id: toolformer-math
         name: "Toolformer on arithmetic datasets"
         locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
@@ -89,7 +89,7 @@ papers:
           data: "ASDiv, SVAMP, MAWPS"
           model: "GPT-J fine-tuned checkpoint; heavy compute"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
       - id: toolformer-qa
         name: "Toolformer on question-answering and temporal datasets"
         locator: "research/papers/arxiv-2302.04761.yaml:evaluation.reported_results"
@@ -104,12 +104,12 @@ papers:
           data: "Upstream QA/temporal datasets and tool API snapshots"
           model: "GPT-J fine-tuned checkpoint; heavy compute"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
 
   - paper_id: arxiv-2303.11366
     feasibility: protocol-only
-    status: cataloged
-    rationale: "Public code and environments exist, but the evaluation depends on LLM APIs and environment setup; reproduce the reflection protocol on an approved model profile."
+    status: blocked
+    rationale: "Public code and environments exist, but replication is blocked pending an approved LLM API/model profile and environment setup; no offline subset reproduces the reported reflection claims."
     experiments:
       - id: reflexion-alfworld
         name: "Reflexion on ALFWorld"
@@ -125,7 +125,7 @@ papers:
           data: "ALFWorld environment"
           model: "LLM API model used by the original implementation; requires approved model profile"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
       - id: reflexion-hotpotqa
         name: "Reflexion on HotPotQA"
         locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
@@ -140,7 +140,7 @@ papers:
           data: "HotPotQA dataset"
           model: "Original LLM API configuration; requires approved model profile"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
       - id: reflexion-code
         name: "Reflexion on code-generation benchmarks"
         locator: "research/papers/arxiv-2303.11366.yaml:evaluation.reported_results"
@@ -155,7 +155,7 @@ papers:
           data: "HumanEval, MBPP, LeetcodeHardGym"
           model: "Original LLM API configuration; requires approved model profile"
         feasibility: protocol-only
-        status: cataloged
+        status: blocked
 
   - paper_id: arxiv-2409.02572
     feasibility: protocol-only
@@ -195,8 +195,8 @@ papers:
 
   - paper_id: arxiv-2504.05006
     feasibility: protocol-only
-    status: cataloged
-    rationale: "Empirical fine-tuning study, but the corpus records no public code link and the evaluation needs Solidity/DApp data plus model fine-tuning; protocol reconstruction is the honest fallback."
+    status: protocol-ready
+    rationale: "Empirical fine-tuning study with no public code link recorded in the corpus; the Solidity/DApp datasets, prompts, splits, and Llama3/Qwen2 fine-tuning compute are unavailable. Preregistered protocols cover the main detector and rare-class subset; no run is claimed."
     experiments:
       - id: dapp-contract-vulnerability
         name: "Fine-tuned LLM DApp contract vulnerability detection"
@@ -218,7 +218,8 @@ papers:
           data: "DApp/Solidity contract corpus described in paper; availability not pinned"
           model: "Llama3/Qwen2 fine-tuning; heavy compute and data reconstruction"
         feasibility: protocol-only
-        status: cataloged
+        status: protocol-ready
+        protocol: "arxiv-2504.05006/experiments/dapp-contract-vulnerability/protocol.yaml"
       - id: dapp-token-price-manipulation
         name: "Token-price-manipulation vulnerability subset"
         locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
@@ -233,7 +234,8 @@ papers:
           data: "23 vulnerable contracts; availability not pinned"
           model: "Llama3 fine-tuning; rare-class evaluation"
         feasibility: protocol-only
-        status: cataloged
+        status: protocol-ready
+        protocol: "arxiv-2504.05006/experiments/dapp-token-price-manipulation/protocol.yaml"
 
   - paper_id: arxiv-2507.14201
     feasibility: protocol-only
@@ -263,8 +265,8 @@ papers:
 
   - paper_id: arxiv-2603.23966
     feasibility: protocol-only
-    status: cataloged
-    rationale: "No code link is recorded; BOTS is publicly available, but the custom 300k-instance simulated corpus and original DRL/autoencoder pipeline are unavailable."
+    status: protocol-ready
+    rationale: "No code link is recorded. BOTS is public and has a preregistered subset protocol, but the Splunk/CrewAI/DRL/autoencoder/ChatGPT stack is unavailable; the custom 300k-instance simulated corpus is unavailable and that experiment is blocked."
     experiments:
       - id: splunk-bots-subset
         name: "Policy-guided Splunk triage on BOTS subset"
@@ -280,7 +282,8 @@ papers:
           data: "BOTS subset publicly available; query extracts need reconstruction"
           model: "Original LLM/Splunk/DRL stack unavailable; protocol-only reproduction"
         feasibility: protocol-only
-        status: cataloged
+        status: protocol-ready
+        protocol: "arxiv-2603.23966/experiments/splunk-bots-subset/protocol.yaml"
       - id: splunk-simulated-corpus
         name: "Policy-guided Splunk triage on custom simulated corpus"
         locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
@@ -295,8 +298,8 @@ papers:
           data: "Custom simulated corpus unavailable"
           model: "Original LLM/DRL/autoencoder pipeline unavailable"
         feasibility: protocol-only
-        status: cataloged
-        notes: "Cannot be rerun faithfully without the unavailable simulation corpus and pipeline; record as blocked/protocol-only in #66."
+        status: blocked
+        notes: "Blocked: the custom 300k-instance simulation corpus, original autoencoder/PPO/LLM pipeline, and split/budget details are unavailable; no protocol or run is claimed for this subset. See arxiv-2603.23966/README.md."
 
   - paper_id: arxiv-2604.19533
     feasibility: protocol-only
@@ -339,7 +342,7 @@ papers:
   - paper_id: doi-10.29121/DigiSecForensics.v2.i1.2025.86
     feasibility: not-replicable
     status: not-replicable
-    rationale: "Empirical claims are reported (ETD-2024/SAPT-2024), but the paper publishes no prompts, code, artifacts, or reproducible data path; no faithful replication is possible."
+    rationale: "Empirical claims are reported (ETD-2024/SAPT-2024), but the paper publishes no prompts, code, artifacts, model configuration, or reproducible data path and does not show either dataset is available; no faithful replication or feasible subset protocol is possible."
     experiments:
       - id: cyberagentx-etd-sapt
         name: "Agentic AI threat hunting/intrusion detection on ETD-2024 and SAPT-2024"
@@ -365,6 +368,7 @@ papers:
           model: "unspecified; black-box decision pathway"
         feasibility: not-replicable
         status: not-replicable
+        notes: "No prompts, code, artifacts, model configuration, data access path, or split/seed/budget details; see doi-10.29121_DigiSecForensics.v2.i1.2025.86/README.md. Reported values are literature evidence only."
 
   - paper_id: doi-10.3390/electronics15122740
     feasibility: direct
@@ -406,7 +410,8 @@ papers:
           data: "Edge-IIoTset negative-control sample referenced upstream"
           model: "deterministic stub"
         feasibility: direct
-        status: cataloged
+        status: blocked
+        notes: "Blocked: the real Edge-IIoTset negative-control sample is referenced upstream but not fetched/committed for an approved offline run; no transfer result is claimed."
       - id: iot-prompt-injection-probes
         name: "Agentic IoT security prompt-injection probe corpus"
         locator: "research/papers/doi-10.3390_electronics15122740.yaml:evaluation.reported_results"
@@ -421,7 +426,8 @@ papers:
           data: "25-pattern prompt-injection probe corpus in upstream scaffold"
           model: "Real-model evaluation deferred upstream; test harness can run offline"
         feasibility: direct
-        status: cataloged
+        status: blocked
+        notes: "Blocked: the probe corpus ships upstream, but real-model susceptibility requires an approved LLM profile (#59); no paid/model-backed probe was run."
 
   - paper_id: doi-10.4114/intartif.vol29iss78pp59-83
     feasibility: not-replicable
@@ -437,8 +443,8 @@ papers:
 
   - paper_id: todo-ieee-access-2025-3602681
     feasibility: protocol-only
-    status: cataloged
-    rationale: "Empirical multi-agent detection/correlation claims use public datasets plus synthetic validation data that is not fully public; no code link is recorded."
+    status: protocol-ready
+    rationale: "Empirical multi-agent claims use public SpamAssassin/CIC-IDS 2017 data plus synthetic validation data that is not fully public; no code link, prompts, or LLaMA/Groq/tool configuration is recorded. Protocol-ready on public data only; no run is claimed."
     experiments:
       - id: multiagent-threat-correlation
         name: "Multi-agent LLM threat detection and correlation"
@@ -460,7 +466,8 @@ papers:
           data: "SpamAssassin and CIC-IDS 2017 are public; synthetic validation data not fully public"
           model: "Multi-agent LLM pipeline; requires approved model profile for model-backed runs"
         feasibility: protocol-only
-        status: cataloged
+        status: protocol-ready
+        protocol: "todo-ieee-access-2025-3602681/experiments/multiagent-threat-correlation/protocol.yaml"
 
   - paper_id: todo-llm-nids-survey
     feasibility: not-replicable

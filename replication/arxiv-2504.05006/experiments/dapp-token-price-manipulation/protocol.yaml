@@ -1,0 +1,33 @@
+protocol_version: 1
+paper_id: "arxiv-2504.05006"
+experiment_id: dapp-token-price-manipulation
+title: "Token-price-manipulation vulnerability subset"
+status: protocol-ready
+
+source:
+  paper_locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results"
+  upstream_code: "unavailable (no code link recorded in research corpus)"
+  upstream_commit: "unavailable (no upstream repository or commit recorded)"
+  license: "unverified (no code artifact or license recorded)"
+
+original_claims:
+  - metric: "Llama3 FFT precision and recall"
+    value: "precision 0.97, recall 0.68"
+    locator: "research/papers/arxiv-2504.05006.yaml:evaluation.reported_results (corpus extraction records no table/section locator)"
+
+replication_plan:
+  datasets:
+    - "23 Solidity contracts with token-price-manipulation vulnerabilities; availability not pinned"
+  splits:
+    - "Rare-class subset; split not recorded in the corpus and must be fixed before any approved run"
+  metrics:
+    - "precision"
+    - "recall"
+  baselines:
+    - "Llama3 fine-tuned detector reported in the main experiment, if the dataset and compute become available"
+  model_profile: "Unavailable: Llama3 fine-tuning compute and evaluation environment; no model training or API calls"
+  seeds: [0]
+  budgets: "Not run; original budget and rare-class sampling details are not recorded in the corpus"
+  command: "not runnable offline: no pinned 23-contract dataset, upstream harness, or fine-tuning compute"
+
+deviation_policy: "Keep this rare-class subset separate from the main DApp claim, record its small sample size and any split deviation, and do not fabricate precision/recall values."

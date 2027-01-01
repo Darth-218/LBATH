@@ -1,0 +1,40 @@
+protocol_version: 1
+paper_id: "arxiv-2603.23966"
+experiment_id: splunk-bots-subset
+title: "Policy-guided Splunk triage on the BOTS subset"
+status: protocol-ready
+
+source:
+  paper_locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
+  upstream_code: "unavailable (no code link recorded in research corpus)"
+  upstream_commit: "unavailable (no upstream repository or commit recorded)"
+  license: "unverified (no code artifact or license recorded)"
+
+original_claims:
+  - metric: "BOTS mode B F1"
+    value: "0.861; recall 0.873"
+    locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results (corpus extraction records no table/section locator)"
+  - metric: "BOTS decision cost and traffic forwarded to LLM"
+    value: "Reported as a mode A/B/C/D sweep; exact values are not recorded in the corpus extraction."
+    locator: "research/papers/arxiv-2603.23966.yaml:evaluation.reported_results"
+
+replication_plan:
+  datasets:
+    - "BOSS of the SOC (BOTS) subset (~12k instances), the public subset"
+  splits:
+    - "Not recorded in the corpus; fix and record a deterministic split before any approved run"
+  metrics:
+    - "precision"
+    - "recall"
+    - "F1"
+    - "decision cost"
+    - "regret"
+    - "traffic forwarded to LLM"
+  baselines:
+    - "Paper reward-shaping modes A/B/C/D, only if the original pipeline becomes available"
+  model_profile: "Unavailable: original ChatGPT API plus CrewAI agents, autoencoder, and PPO triage policy; no model/API calls or fake scores"
+  seeds: [0]
+  budgets: "Not run; original query/turn/token/cost budget is not recorded in the corpus and must be fixed before an approved run"
+  command: "not runnable offline: no pinned upstream harness, Splunk runtime, or approved model profile"
+
+deviation_policy: "Use BOTS as the only public subset, record every missing resource and any split, model, budget, or metric difference before a run, and never report the paper's values as replicated."

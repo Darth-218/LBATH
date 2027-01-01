@@ -182,6 +182,28 @@ The session sequence is #64 → #65 → #66.
 | [#65](https://github.com/Darth-218/LBATH/issues/65) | R-34 Run offline/public-code replication pilots | #64; model-backed paths also #59 |
 | [#66](https://github.com/Darth-218/LBATH/issues/66) | R-35 Complete protocol-only records and map replication outcomes to B0/B1 | #64, #65 |
 
+### Replication outcomes and B0/B1 constraints
+
+[`replication/SYNTHESIS.md`](replication/SYNTHESIS.md) closes every corpus
+paper: one deterministic stub experiment (Agentic IoT security) was replicated
+as a harness sanity check, leaving that paper partially replicated; nine
+empirical papers are not replicated (blocked or protocol-ready); seven papers
+are `not-replicable` (CyberAgentX and six surveys/architecture proposals). No
+prior reported value is an LBATH measurement.
+
+- B0/B1 claims must come from registered LBATH experiment IDs and `results/`;
+  replication records do not change the frozen IDs above.
+- No public, model-free prior benchmark replaces B0/B1 evaluation; blocked and
+  protocol-only records name the missing code, data, compute, model, or replay
+  resources.
+- Prior benchmark limitations inform suite separation, hidden ground truth,
+  per-tactic recall, and interval reporting; they do not supply LBATH bars or
+  baseline numbers.
+- ReAct/Reflexion, multi-agent, Splunk, DApp, and IoT records inform protocol
+  and module framing, domain-transfer caution, and model-choice separation
+  only; literature values remain explicitly labelled as prior work in
+  [`paper/related-work.md`](paper/related-work.md).
+
 ## Gap coverage
 
 | Curated gap | Issues |
